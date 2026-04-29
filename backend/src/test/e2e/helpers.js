@@ -92,4 +92,60 @@ async function setWorldPermissions(apiCtx, worldId, perms) {
   if (!res.ok()) throw new Error(`setWorldPermissions failed: ${res.status()}`);
 }
 
-module.exports = { ADMIN_HEADERS, USER_HEADERS, loginAsAdmin, loginAsUser, goToPardurChronik, goToPardurWiki, goToPardurMap, setWorldPermissions };
+/**
+ * Logs in as admin and navigates to the Ideenkammer for world_id=1 (Pardur).
+ */
+async function goToIdeasPage(page) {
+  const { expect } = require('@playwright/test');
+  await page.goto('/');
+  await loginAsAdmin(page);
+  await page.getByRole('button', { name: /Pardur/i }).first().click();
+  await page.locator('#nav-ideas').click();
+  await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
+}
+
+/**
+ * Logs in as the regular user (non-admin) and navigates to the Ideenkammer for world_id=1 (Pardur).
+ */
+async function goToIdeasPageAsUser(page) {
+  const { expect } = require('@playwright/test');
+  await page.goto('/');
+  await loginAsUser(page);
+  await page.getByRole('button', { name: /Pardur/i }).first().click();
+  await page.locator('#nav-ideas').click();
+  await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
+}
+
+/**
+ * Creates a test idea via API and returns the created idea object.
+ * @param {import('@playwright/test').APIRequestContext} apiCtx
+ * @param {number} worldId
+ * @param {object} data  Partial CreateIdeaRequest
+ * @returns {Promise<object>}
+ */
+async function createTestIdea(apiCtx, worldId, data = {}) {
+  const res = await apiCtx.post(`/api/worlds/${worldId}/ideas`, {
+    headers: ADMIN_HEADERS,
+    data: { title: 'Test-Idee', tags: [], ...data },
+  });
+  if (!res.ok()) throw new Error(`createTestIdea failed: ${res.status()}`);
+  return res.json();
+}
+
+/**
+ * Deletes a test idea via API (admin).
+ * @param {import('@playwright/test').APIRequestContext} apiCtx
+ * @param {number} worldId
+ * @param {number} ideaId
+ */
+async function deleteTestIdea(apiCtx, worldId, ideaId) {
+  await apiCtx.delete(`/api/worlds/${worldId}/ideas/${ideaId}`, { headers: ADMIN_HEADERS });
+}
+
+module.exports = {
+  ADMIN_HEADERS, USER_HEADERS,
+  loginAsAdmin, loginAsUser,
+  goToPardurChronik, goToPardurWiki, goToPardurMap,
+  setWorldPermissions,
+  goToIdeasPage, goToIdeasPageAsUser, createTestIdea, deleteTestIdea,
+};

@@ -1,0 +1,14 @@
+{
+    # Use only HTTPS on port 443; no separate port 80 forwarding required.
+    auto_https disable_redirects
+}
+
+vio-private.dyndns.org {
+    tls {
+        issuer acme {
+            disable_http_challenge
+        }
+    }
+
+    reverse_proxy 127.0.0.1:3000
+}

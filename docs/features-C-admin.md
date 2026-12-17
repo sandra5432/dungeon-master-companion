@@ -10,6 +10,9 @@ supi# Features — C: Admin
 | AL-C1-004 | Nutzer löschen | Ein Nutzerkonto wird nach Bestätigung dauerhaft gelöscht. | Admin only |
 | AL-C1-005 | Passwort zurücksetzen | Das Passwort eines Nutzers wird durch den Admin auf den Benutzernamen des Nutzers zurückgesetzt (d. h. neues Passwort = Benutzername). Das Flag `mustChangePassword` wird gesetzt; der Nutzer wird beim nächsten Login gezwungen, das Passwort sofort zu ändern. | Admin only |
 | AL-C1-006 | Eigenes Passwort ändern | Jeder eingeloggte Nutzer kann sein eigenes Passwort über ein Overlay ändern. Ist das Flag `mustChangePassword` gesetzt, wird das Overlay beim Login erzwungen. | Alle eingeloggten Nutzer |
+| AL-C1-007 | MCP-Zugriff verwalten | Admins aktivieren oder deaktivieren MCP pro Konto über die Checkbox MCP-Zugriff erlauben; standardmäßig aus. Entzug widerruft bestehende MCP-Zugriffe. | Admin only |
+
+Details: [Features - MCP](features-E-mcp.md).
 
 ---
 

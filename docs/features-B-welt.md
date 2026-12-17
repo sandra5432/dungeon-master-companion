@@ -59,13 +59,17 @@
 | AL-B2-008 | Wiki-Eintrag erstellen | Über einen Seiteneditor kann ein neuer Eintrag angelegt werden. Pflichtfelder: Titel, Typ (Person / Ort / Gruppe / Begriff / Spezies / Fauna / Entität / Sonstiges), Welt. Optionale Felder: Body (Markdown), Elterneintrag (Suchfeld), Bilder mit Beschriftung. | Schreibberechtigung (konfigurierbar) |
 | AL-B2-009 | Wiki-Eintrag bearbeiten | Bestehende Einträge können vom Ersteller oder Admin über denselben Seiteneditor aktualisiert werden. Editierbar: Titel, Typ, Body, Elterneintrag, Bilder (hinzufügen, Beschriftung ändern, löschen). Die zugehörige Welt kann beim Bearbeiten nicht geändert werden. | Bearbeitungsberechtigung (konfigurierbar); eigene Einträge oder Admin |
 | AL-B2-010 | Wiki-Eintrag löschen | Ein Eintrag wird nach Bestätigung dauerhaft gelöscht. | Löschberechtigung (konfigurierbar); eigene Einträge oder Admin |
-| AL-B2-011 | Bild hochladen (Datei / Drag & Drop) | Beim Erstellen oder Bearbeiten eines Eintrags können Bilder per Dateiauswahl oder Drag & Drop hinzugefügt werden. Es werden ausschließlich WebP-Dateien akzeptiert; das Hochladen einer Datei in einem anderen Format wird mit einer Fehlermeldung abgebrochen. Jedem Bild kann eine optionale Beschriftung hinzugefügt werden. | Schreib-/Bearbeitungsberechtigung (konfigurierbar) |
+| AL-B2-011 | Bild hochladen (Datei / Drag & Drop) | Beim Erstellen oder Bearbeiten eines Eintrags können Bilder per Dateiauswahl oder Drag & Drop hinzugefügt werden. Unterstützte Rasterbilder werden akzeptiert; Nicht-WebP-Bilder werden serverseitig in WebP konvertiert. Ungültige oder nicht unterstützte Dateien werden abgelehnt. Jedem Bild kann eine optionale Beschriftung hinzugefügt werden. | Schreib-/Bearbeitungsberechtigung (konfigurierbar) |
 | AL-B2-012 | Bild-Lightbox | Klick auf ein Bild in der Detailansicht eines Wiki-Eintrags öffnet es als Vollbild-Overlay (zentriert über der gesamten Seite). Ist dem Bild eine Beschriftung hinterlegt, wird diese unterhalb des vergrößerten Bildes angezeigt. Das Overlay kann per Klick oder Escape-Taste geschlossen werden. | Leseberechtigung (konfigurierbar) |
 | AL-B2-013 | Markdown-Editor mit Toolbar | Der Body-Editor unterstützt Markdown mit einer Toolbar für Formatierungsoptionen (Fett, Kursiv, Überschriften, Links, Codeblöcke, etc.). | Schreib-/Bearbeitungsberechtigung (konfigurierbar) |
 | AL-B2-014 | Spoiler-Blöcke erstellen | Im Body können Inhalte als Spoiler-Block markiert werden, der für nicht berechtigte Nutzer verborgen ist. | Schreib-/Bearbeitungsberechtigung (konfigurierbar) |
 | AL-B2-015 | Spoiler-Zugriff verwalten | Der Besitzer eines Eintrags oder Admin kann festlegen, welche Nutzer einen Spoiler-Block sehen dürfen. | Eigener Eintrag oder Admin |
 | AL-B2-016 | Wiki-Einträge in Body und Events verlinken | Titel von Wiki-Einträgen werden in Artikel-Bodies und Ereignisbeschreibungen automatisch als klickbare Links erkannt. Die Erkennung erfolgt durch exakten Titelabgleich (Groß-/Kleinschreibung ignoriert, Wortgrenzen beachtet) gegen alle Wiki-Einträge der gleichen Welt. Längere Titel haben Vorrang vor kürzeren bei Überschneidungen. | Leseberechtigung (konfigurierbar) |
 | AL-B2-017 | Deep-Link zu Wiki-Eintrag | Ein Wiki-Eintrag kann direkt über eine URL der Form `/world/{weltId}/wiki/{eintragsId}` aufgerufen werden (IDs sind Datenbank-PKs). Die App öffnet beim Laden automatisch die Detailansicht des angegebenen Eintrags. | Leseberechtigung (konfigurierbar) |
+| AL-B2-018 | Wiki über MCP suchen und lesen | ChatGPT listet freigegebene Welten, sucht Wiki-Einträge und liest Artikel mit denselben Welt- und Spoilerrechten. | MCP-Freigabe und Leseberechtigung |
+| AL-B2-019 | Wiki über MCP erstellen und bearbeiten | ChatGPT legt Wiki-Einträge mit Titel, Typ, Welt, Body und optionalem Parent an oder bearbeitet sie über bestehende Services. Kein Löschwerkzeug. | MCP-Freigabe und Schreib-/Bearbeitungsrechte |
+
+Details: [Features - MCP](features-E-mcp.md).
 
 ---
 
@@ -81,6 +85,6 @@
 | AL-B3-006 | POI löschen | Ein POI wird nach Bestätigung von der Karte entfernt. | Löschberechtigung (konfigurierbar); eigener Eintrag oder Admin |
 | AL-B3-007 | POI mit Wiki-Eintrag verknüpfen | Ein POI-Label wird automatisch mit einem gleichnamigen Wiki-Eintrag der Welt verlinkt (exakter Titelabgleich). Klick auf das Label öffnet den zugehörigen Wiki-Artikel. | Bearbeitungsberechtigung (konfigurierbar) |
 | AL-B3-008 | Distanz-Lineal verwenden | Ein Werkzeug misst die Distanz zwischen zwei Punkten auf der Karte und zeigt sie in Meilen an. | Leseberechtigung (konfigurierbar) |
-| AL-B3-009 | Kartenhintergrund hochladen | Ein Bild wird als Kartenhintergrund für die Welt hochgeladen. Es werden ausschließlich WebP-Dateien akzeptiert. | Admin only |
+| AL-B3-009 | Kartenhintergrund hochladen | Ein Bild wird als Kartenhintergrund für die Welt hochgeladen. Unterstützte Rasterdateien werden serverseitig als WebP gespeichert. | Admin only |
 | AL-B3-010 | Kartenhintergrund skalieren | Der Maßstab (Meilen pro Zelle) der Karte wird konfiguriert. | Admin only |
 | AL-B3-011 | POI-Typen verwalten | POI-Typen (Name, Symbol, Farbe) können erstellt, bearbeitet und gelöscht werden. | Admin only |

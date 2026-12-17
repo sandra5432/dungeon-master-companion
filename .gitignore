@@ -19,6 +19,7 @@ out/
 Thumbs.db
 
 # Environment / secrets
+/start-pardur.bat
 .env
 *.env.local
 

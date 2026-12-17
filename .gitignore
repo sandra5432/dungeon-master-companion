@@ -45,6 +45,8 @@ pw-results.json
 
 # Local archive of historical drafts and one-off test scripts
 /.local-archive/
+/.local-mariadb/
+/prod-backups/
 
 # Temporary OAuth dependency downloads
 pardur-oauth-libraries-*.zip

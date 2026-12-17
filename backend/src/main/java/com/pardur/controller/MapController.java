@@ -13,6 +13,7 @@ import com.pardur.model.PoiType;
 import com.pardur.repository.MapBackgroundRepository;
 import com.pardur.repository.PoiTypeRepository;
 import com.pardur.service.MapPoiService;
+import com.pardur.service.WebpImages;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -126,8 +127,8 @@ public class MapController {
         }
         MapBackground bg = bgRepo.findById(worldId).orElse(new MapBackground());
         bg.setWorldId(worldId);
-        bg.setData(file.getBytes());
-        bg.setContentType(file.getContentType() != null ? file.getContentType() : "image/jpeg");
+        bg.setData(WebpImages.convert(file.getBytes(), 15L * 1024 * 1024));
+        bg.setContentType("image/webp");
         bg.setBgScale(1.0);   // reset scale on every new upload
         bgRepo.save(bg);
         return ResponseEntity.noContent().build();

@@ -2,6 +2,8 @@ package com.pardur.model;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.LocalDateTime;
 
@@ -14,6 +16,8 @@ public class IdeaImage {
     private Integer id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    // Match the production foreign key (V24) in Hibernate-generated dev/test schemas.
+    @OnDelete(action = OnDeleteAction.CASCADE)
     @JoinColumn(name = "idea_id", nullable = false)
     private Idea idea;
 

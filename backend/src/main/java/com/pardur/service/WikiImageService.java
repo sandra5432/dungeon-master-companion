@@ -7,17 +7,13 @@ import com.pardur.model.WikiEntry;
 import com.pardur.model.WikiImage;
 import com.pardur.repository.WikiEntryRepository;
 import com.pardur.repository.WikiImageRepository;
-import net.coobird.thumbnailator.Thumbnails;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
 @Service
@@ -27,21 +23,36 @@ public class WikiImageService {
 
     private final WikiImageRepository imageRepository;
     private final WikiEntryRepository entryRepository;
+    private final WorldPermissionChecker checker;
 
-    public WikiImageService(WikiImageRepository imageRepository, WikiEntryRepository entryRepository) {
+    public WikiImageService(WikiImageRepository imageRepository, WikiEntryRepository entryRepository, WorldPermissionChecker checker) {
         this.imageRepository = imageRepository;
         this.entryRepository = entryRepository;
+        this.checker = checker;
     }
 
+    /** Checks ownership and current world permissions before downloading or storing a new image. */
+    @Transactional(readOnly = true)
+    public void requireUploadAccess(Integer entryId, Authentication auth) {
+        requireEditableEntry(entryId, auth);
+    }
+
+    /** Attaches a validated WebP image from a normal multipart upload. */
     @Transactional
     public WikiImageDto upload(Integer entryId, MultipartFile file, String caption,
-                               Integer currentUserId, boolean isAdmin) throws IOException {
-        WikiEntry entry = entryRepository.findById(entryId)
-                .orElseThrow(() -> new ResourceNotFoundException("Wiki entry not found: " + entryId));
-        checkOwnership(entry, currentUserId, isAdmin);
+                               Authentication auth) throws IOException {
+        if (file.getSize() > MAX_BYTES)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Image exceeds 10 MB");
+        return uploadBytes(entryId, file.getBytes(), caption, auth);
+    }
 
-        byte[] webpBytes = convertToWebP(file.getBytes());
-
+    /** Attaches image bytes received via MCP, preserving the existing wiki entry. */
+    @Transactional
+    public WikiImageDto uploadBytes(Integer entryId, byte[] data, String caption, Authentication auth) {
+        WikiEntry entry = requireEditableEntry(entryId, auth);
+        if (caption != null && caption.length() > 255)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Caption exceeds 255 characters");
+        byte[] webpBytes = WebpImages.convert(data, MAX_BYTES);
         WikiImage image = new WikiImage();
         image.setEntry(entry);
         image.setData(webpBytes);
@@ -52,9 +63,11 @@ public class WikiImageService {
     }
 
     @Transactional(readOnly = true)
-    public byte[] getImageData(Integer imageId) {
+    public byte[] getImageData(Integer imageId, Authentication auth) {
         WikiImage image = imageRepository.findById(imageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Image not found: " + imageId));
+        WikiEntry entry = image.getEntry();
+        checker.requireRead(entry.getWorld(), auth);
         return image.getData();
     }
 
@@ -80,41 +93,18 @@ public class WikiImageService {
 
     private void checkOwnership(WikiEntry entry, Integer currentUserId, boolean isAdmin) {
         if (isAdmin) return;
-        if (!entry.getCreatedBy().getId().equals(currentUserId)) {
+        if (entry.getCreatedBy() == null || !entry.getCreatedBy().getId().equals(currentUserId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your wiki entry");
         }
     }
 
-    private byte[] convertToWebP(byte[] inputBytes) throws IOException {
-        BufferedImage image = ImageIO.read(new ByteArrayInputStream(inputBytes));
-        if (image == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported image format");
-        }
-
-        byte[] webpBytes = writeWebP(image);
-
-        // If still over 10 MB, progressively downscale
-        double scale = 0.9;
-        while (webpBytes.length > MAX_BYTES && scale > 0.1) {
-            int newWidth  = (int) (image.getWidth()  * scale);
-            int newHeight = (int) (image.getHeight() * scale);
-            BufferedImage scaled = Thumbnails.of(image)
-                    .size(newWidth, newHeight)
-                    .asBufferedImage();
-            webpBytes = writeWebP(scaled);
-            scale -= 0.1;
-        }
-
-        if (webpBytes.length > MAX_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Image too large even after compression");
-        }
-        return webpBytes;
-    }
-
-    private byte[] writeWebP(BufferedImage image) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ImageIO.write(image, "webp", out);
-        return out.toByteArray();
+    private WikiEntry requireEditableEntry(Integer entryId, Authentication auth) {
+        Integer userId = WorldPermissionChecker.resolveUserId(auth);
+        if (userId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        WikiEntry entry = entryRepository.findById(entryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Wiki entry not found: " + entryId));
+        checker.requireEdit(entry.getWorld(), auth);
+        checkOwnership(entry, userId, WorldPermissionChecker.isAdmin(auth));
+        return entry;
     }
 }

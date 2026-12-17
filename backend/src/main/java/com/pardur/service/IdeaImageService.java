@@ -57,10 +57,10 @@ public class IdeaImageService {
      * Uploads a new image to the given idea.
      *
      * @param ideaId target idea
-     * @param file   the uploaded file (must be image/webp, max 5 MB)
+     * @param file   the uploaded file (supported raster image, max 5 MB; stored as WebP)
      * @param auth   authenticated user (must be idea owner or admin)
      * @return metadata DTO for the created image
-     * @throws ResponseStatusException 400 if the file is not a WebP image or exceeds size limit
+     * @throws ResponseStatusException 400 if the image cannot be converted or exceeds size limit
      * @throws ResponseStatusException 403 if the caller does not own the idea and is not admin
      */
     @Transactional
@@ -68,10 +68,7 @@ public class IdeaImageService {
         Idea idea = requireIdea(ideaId);
         requireOwnerOrAdmin(idea, auth);
 
-        String contentType = file.getContentType();
-        if (!"image/webp".equals(contentType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only WebP images are allowed");
-        }
+        String contentType = "image/webp";
         if (file.getSize() > MAX_FILE_SIZE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File exceeds 5 MB limit");
         }
@@ -80,14 +77,16 @@ public class IdeaImageService {
 
         byte[] data;
         try {
-            data = file.getBytes();
+            data = WebpImages.convert(file.getBytes(), MAX_FILE_SIZE);
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to read uploaded file");
         }
 
         IdeaImage image = new IdeaImage();
         image.setIdea(idea);
-        image.setOriginalFilename(file.getOriginalFilename() != null ? file.getOriginalFilename() : "image");
+        String name = file.getOriginalFilename() != null ? file.getOriginalFilename() : "image";
+        name = name.replaceFirst("(?i)\\.[^.]+$", "");
+        image.setOriginalFilename((name.isBlank() ? "image" : name.substring(0, Math.min(name.length(), 250))) + ".webp");
         image.setContentType(contentType);
         image.setData(data);
         image.setUploadedBy(uploader);

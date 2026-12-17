@@ -111,14 +111,12 @@ public class WikiController {
                                                      @RequestParam("file") MultipartFile file,
                                                      @RequestParam(value = "caption", required = false) String caption,
                                                      Authentication auth) throws IOException {
-        PardurUserDetails user = (PardurUserDetails) auth.getPrincipal();
-        boolean isAdmin = "ADMIN".equals(user.getRole());
-        return ResponseEntity.status(201).body(imageService.upload(id, file, caption, user.getUserId(), isAdmin));
+        return ResponseEntity.status(201).body(imageService.upload(id, file, caption, auth));
     }
 
     @GetMapping(value = "/images/{imageId}")
-    public ResponseEntity<byte[]> getImage(@PathVariable Integer imageId) {
-        byte[] data = imageService.getImageData(imageId);
+    public ResponseEntity<byte[]> getImage(@PathVariable Integer imageId, Authentication auth) {
+        byte[] data = imageService.getImageData(imageId, auth);
         return ResponseEntity.ok()
                 .contentType(MediaType.valueOf("image/webp"))
                 .body(data);

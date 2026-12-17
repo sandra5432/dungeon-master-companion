@@ -104,7 +104,16 @@ class MapPoiServiceTest {
     }
 
     @Test
-    void updatePoi_anyUserCanUpdateWhenWorldAllows() {
+    void updatePoi_ownerCanUpdateWhenWorldAllows() {
+        assertUpdateAllowed(userAuth(user.getId()));
+    }
+
+    @Test
+    void updatePoi_adminCanUpdateAnotherUsersPoi() {
+        assertUpdateAllowed(adminAuth());
+    }
+
+    private void assertUpdateAllowed(Authentication auth) {
         MapPoi poi = buildPoi(5, world, type, user, 0.5, 0.5, "Old", "NEUTRAL");
         when(poiRepo.findById(5)).thenReturn(Optional.of(poi));
         when(poiRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -112,13 +121,31 @@ class MapPoiServiceTest {
         UpdateMapPoiRequest req = new UpdateMapPoiRequest();
         req.setLabel("New"); req.setXPct(0.8); req.setYPct(0.2);
 
-        Authentication auth = userAuth(20);
-        // A different user (not the creator) can update because the checker allows it
         MapPoiDto dto = service.updatePoi(1, 5, req, auth);
 
         assertThat(dto.label()).isEqualTo("New");
         assertThat(dto.xPct()).isEqualTo(0.8);
+        assertThat(dto.yPct()).isEqualTo(0.2);
         verify(checker).requireEdit(world, auth);
+        verify(poiRepo).save(poi);
+    }
+
+    @Test
+    void updatePoi_nonOwnerForbiddenEvenWhenWorldAllowsEdit() {
+        MapPoi poi = buildPoi(5, world, type, user, 0.5, 0.5, "Old", "NEUTRAL");
+        when(poiRepo.findById(5)).thenReturn(Optional.of(poi));
+        Authentication auth = userAuth(20);
+        UpdateMapPoiRequest req = new UpdateMapPoiRequest();
+        req.setLabel("New");
+        req.setXPct(0.8);
+
+        assertThatThrownBy(() -> service.updatePoi(1, 5, req, auth))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        verify(checker).requireEdit(world, auth);
+        verify(poiRepo, never()).save(any());
+        assertThat(poi.getLabel()).isEqualTo("Old");
+        assertThat(poi.getXPct()).isEqualTo(0.5);
     }
 
     @Test

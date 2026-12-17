@@ -367,11 +367,15 @@ test.describe('AL-A-009 — Artikelliste als Markdown exportieren (Admin only)',
   });
 
   test.afterEach(async ({ page }) => {
+    if (await page.locator('#btn-login').isVisible()) {
+      await loginAsAdmin(page);
+    }
     await deleteItem(page, exportItem);
   });
 
   test('export button is not visible for guest', async ({ page }) => {
-    await page.goto('/');
+    await page.locator('#btn-logout').click();
+    await expect(page.locator('#btn-login')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('button:has-text("⤓ Exportieren")')).toBeHidden();
   });
 

@@ -35,8 +35,12 @@ test.describe('AL-B3-002 — Karte zoomen', () => {
 
   test('changing zoom slider updates zoom value label', async ({ page }) => {
     await goToPardurMap(page);
-    await page.locator('#map-zoom-slider').fill('200');
-    await expect(page.locator('#map-zoom-val')).toContainText('200%');
+    // The sidebar is rendered after the asynchronous map initialization resets the zoom.
+    await expect(page.locator('#map-poi-type-list .poi-type-btn').first()).toBeVisible();
+    const slider = page.locator('#map-zoom-slider');
+    await slider.fill('200');
+    await expect(slider).toHaveValue('200');
+    await expect(page.locator('#map-zoom-val')).toHaveText('200%');
   });
 
 });
@@ -279,9 +283,9 @@ test.describe('AL-B3-005 — POI verschieben (API)', () => {
     expect(updated.yPct).toBeCloseTo(80.0, 1);
   });
 
-  test('guest cannot move a POI when not the creator', async ({ playwright }) => {
+  test('guest cannot move a POI when not the creator', async ({ playwright, baseURL }) => {
     // The shared apiCtx carries an admin session cookie from beforeEach — use a fresh context instead
-    const freshCtx = await playwright.request.newContext({ baseURL: 'http://localhost:8080' });
+    const freshCtx = await playwright.request.newContext({ baseURL });
     const res = await freshCtx.put(`/api/worlds/1/map/pois/${poiId}`, {
       data: { xPct: 50.0, yPct: 50.0 },
     });
@@ -297,7 +301,7 @@ test.describe('AL-B3-005 — POI verschieben (API)', () => {
 test.describe('AL-B3-009 — Kartenhintergrund hochladen', () => {
   // Minimal 1×1 white pixel WebP (VP8L lossless)
   const MINIMAL_WEBP = Buffer.from(
-    'UklGRlYAAABXRUJQVlA4IEoAAADQAQCdASoBAAEAAkA4JYgCdAEO/gHOAADN3wAA7+aAAA==',
+    'UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoEAAQAAgA0JaQAA3AA/vv9UAA=',
     'base64'
   );
 

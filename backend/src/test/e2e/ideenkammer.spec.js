@@ -116,18 +116,18 @@ test.describe('AL-D-003 — Tag-Filterleiste', () => {
   test('clicking a tag filters the board (hides untagged idea)', async ({ page }) => {
     await goToIdeasPage(page);
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'drachen' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Tag-Idee-Drachen' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Tag-Idee-Drachen' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeHidden();
   });
 
   test('"Alle" button resets the tag filter', async ({ page }) => {
     await goToIdeasPage(page);
     // Apply filter first
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'drachen' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeHidden();
     // Clear filter
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'Alle' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeVisible({ timeout: 3000 });
   });
 
 });
@@ -143,7 +143,7 @@ test.describe('AL-D-004 — Nach Beliebtheit sortieren', () => {
     idea1Id = i1.id;
     idea2Id = i2.id;
     // Add vote to idea2 as admin
-    await apiCtx.post(`/api/worlds/${WORLD_ID}/ideas/${idea2Id}/votes`, { headers: ADMIN_HEADERS });
+    await apiCtx.post(`/api/ideas/${idea2Id}/votes`, { headers: ADMIN_HEADERS });
   });
 
   test.afterEach(async ({ request: apiCtx }) => {
@@ -200,7 +200,7 @@ test.describe('AL-D-005 — Kompaktansicht umschalten', () => {
   test('activating compact mode hides description and tags on cards', async ({ page }) => {
     await goToIdeasPage(page);
     // Verify description visible before compact
-    const card = page.locator('.icard').filter({ hasText: 'Kompakt-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Kompakt-Idee' }).first();
     await expect(card.locator('.icard-desc')).toBeVisible({ timeout: 3000 });
 
     await page.locator('.ideas-compact-btn').click();
@@ -212,7 +212,7 @@ test.describe('AL-D-005 — Kompaktansicht umschalten', () => {
     await goToIdeasPage(page);
     await page.locator('.ideas-compact-btn').click();
     await page.locator('.ideas-compact-btn').click();
-    const card = page.locator('.icard').filter({ hasText: 'Kompakt-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Kompakt-Idee' }).first();
     await expect(card.locator('.icard-desc')).toBeVisible({ timeout: 2000 });
   });
 
@@ -222,13 +222,22 @@ test.describe('AL-D-005 — Kompaktansicht umschalten', () => {
 
 test.describe('AL-D-006 — Standard-Tags', () => {
 
-  test('create modal shows pardur, eldorheim, draigval as default tag chips', async ({ page }) => {
+  test('create modal shows configured worlds as default tag chips', async ({ page, request: apiCtx }) => {
+    const response = await apiCtx.get('/api/worlds', { headers: ADMIN_HEADERS });
+    expect(response.ok()).toBeTruthy();
+    const worlds = await response.json();
+    const expectedTags = worlds.map(world => world.name.toLowerCase()).sort();
+    expect(expectedTags.length).toBeGreaterThan(0);
+
     await goToIdeasPage(page);
     await page.locator('#ideas-add-btn').click();
     await expect(page.locator('#ideas-modal-bg')).toHaveClass(/open/, { timeout: 3000 });
-    await expect(page.locator('.ideas-default-tag').filter({ hasText: 'pardur' })).toBeVisible();
-    await expect(page.locator('.ideas-default-tag').filter({ hasText: 'eldorheim' })).toBeVisible();
-    await expect(page.locator('.ideas-default-tag').filter({ hasText: 'draigval' })).toBeVisible();
+    const chips = page.locator('#ideas-default-tags .ideas-default-tag');
+    await expect(chips).toHaveCount(expectedTags.length);
+    await expect.poll(async () => (await chips.allTextContents()).sort()).toEqual(expectedTags);
+    for (const tag of new Set(expectedTags)) {
+      await expect(page.locator('#ideas-default-tags').getByRole('button', { name: tag, exact: true }).first()).toBeVisible();
+    }
     await page.locator('#ideas-modal-bg .m-close').click();
   });
 
@@ -249,7 +258,7 @@ test.describe('AL-D1-001 — Idee erstellen', () => {
   const ideaTitle = `E2E-Idee-Create-${Date.now()}`;
 
   test.afterEach(async ({ request: apiCtx }) => {
-    const res = await apiCtx.get(`/api/worlds/${WORLD_ID}/ideas`, { headers: ADMIN_HEADERS });
+    const res = await apiCtx.get(`/api/ideas`, { headers: ADMIN_HEADERS });
     const ideas = await res.json();
     const idea = ideas.find(i => i.title === ideaTitle);
     if (idea) await deleteTestIdea(apiCtx, WORLD_ID, idea.id);
@@ -316,24 +325,25 @@ test.describe('AL-D1-002 — Idee bearbeiten', () => {
 
   test('owner sees Bearbeiten button in detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: originalTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: originalTitle }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     await expect(page.locator('#ideas-detail-panel .btn').filter({ hasText: 'Bearbeiten' })).toBeVisible();
   });
 
-  test('editing an idea updates the title in the board', async ({ page }) => {
+  test('editing an idea updates the title in the board', async ({ page, request: apiCtx }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: originalTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: originalTitle }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     await page.locator('#ideas-detail-panel .btn').filter({ hasText: 'Bearbeiten' }).click();
     await expect(page.locator('#ideas-modal-bg')).toHaveClass(/open/, { timeout: 3000 });
     await page.locator('#idea-f-title').fill(updatedTitle);
     await page.locator('#ideas-modal-bg .btn-primary').click();
     await expect(page.locator('#ideas-modal-bg')).not.toHaveClass(/open/, { timeout: 5000 });
-    await expect(page.locator('.icard').filter({ hasText: updatedTitle })).toBeVisible({ timeout: 5000 });
-    // revert for cleanup
-    await apiCtx.put(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}`,
-      { headers: ADMIN_HEADERS, data: { title: originalTitle, tags: [] } });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: updatedTitle })).toBeVisible({ timeout: 5000 });
+    // Verify the edited title has also been persisted; afterEach deletes the test idea by ID.
+    const response = await apiCtx.get(`/api/ideas/${testIdeaId}`, { headers: ADMIN_HEADERS });
+    expect(response.ok()).toBeTruthy();
+    expect((await response.json()).title).toBe(updatedTitle);
   });
 
   test('regular user cannot edit an admin-created idea', async ({ page, request: apiCtx }) => {
@@ -344,7 +354,7 @@ test.describe('AL-D1-002 — Idee bearbeiten', () => {
     await page.locator('#nav-ideas').click();
     await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
 
-    await page.locator('.icard').filter({ hasText: originalTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: originalTitle }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     // Bearbeiten/Löschen should NOT be visible
     await expect(page.locator('#ideas-detail-panel .btn').filter({ hasText: 'Bearbeiten' })).toBeHidden();
@@ -361,12 +371,12 @@ test.describe('AL-D1-003 — Idee löschen', () => {
   test('owner can delete own idea via detail panel', async ({ page, request: apiCtx }) => {
     const idea = await createTestIdea(apiCtx, WORLD_ID, { title: titleToDelete });
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: titleToDelete }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: titleToDelete }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     page.on('dialog', dialog => dialog.accept());
     await page.locator('#ideas-detail-panel .btn-danger').click();
     await expect(page.locator('#ideas-detail-panel')).not.toHaveClass(/open/, { timeout: 5000 });
-    await expect(page.locator('.icard').filter({ hasText: titleToDelete })).toBeHidden({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: titleToDelete })).toBeHidden({ timeout: 3000 });
   });
 
 });
@@ -391,31 +401,31 @@ test.describe('AL-D1-004 — Idee Detail-Panel öffnen', () => {
 
   test('clicking a card opens the detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
   });
 
   test('detail panel shows the idea title', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .idp-title')).toContainText('Detail-Panel-Idee', { timeout: 3000 });
   });
 
   test('detail panel shows description rendered as markdown', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .md-body')).toBeVisible({ timeout: 3000 });
   });
 
   test('detail panel shows status progress bar', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .idp-progress')).toBeVisible({ timeout: 3000 });
   });
 
   test('close button hides the detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     await page.locator('.idp-close').click();
     await expect(page.locator('#ideas-detail-panel')).not.toHaveClass(/open/, { timeout: 2000 });
@@ -423,13 +433,13 @@ test.describe('AL-D1-004 — Idee Detail-Panel öffnen', () => {
 
   test('Kommentare section is visible in the detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#idp-comments-area')).toBeVisible({ timeout: 5000 });
   });
 
   test('Aktivität section is visible in the detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#idp-activity-area')).toBeVisible({ timeout: 5000 });
   });
 
@@ -447,14 +457,14 @@ test.describe('AL-D1-005 — Status per Button ändern', () => {
 
   test.afterEach(async ({ request: apiCtx }) => {
     // Cleanup: reset to draft so we can delete
-    await apiCtx.patch(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/status`,
+    await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'draft' } });
     await deleteTestIdea(apiCtx, WORLD_ID, testIdeaId);
   });
 
   test('status buttons are shown in detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Status-Button-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Status-Button-Idee' }).click();
     await expect(page.locator('.idp-step-btn').filter({ hasText: 'Entwurf' })).toBeVisible({ timeout: 3000 });
     await expect(page.locator('.idp-step-btn').filter({ hasText: 'In Arbeit' })).toBeVisible();
     await expect(page.locator('.idp-step-btn').filter({ hasText: 'Vollendet' })).toBeVisible();
@@ -462,7 +472,7 @@ test.describe('AL-D1-005 — Status per Button ändern', () => {
 
   test('clicking "In Arbeit" moves idea to doing column', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Status-Button-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Status-Button-Idee' }).click();
     await page.locator('.idp-step-btn').filter({ hasText: 'In Arbeit' }).click();
     await expect(page.locator('#ideas-cards-doing .icard').filter({ hasText: 'Status-Button-Idee' }))
       .toBeVisible({ timeout: 5000 });
@@ -471,7 +481,7 @@ test.describe('AL-D1-005 — Status per Button ändern', () => {
 
   test('status button for current status has current class', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Status-Button-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Status-Button-Idee' }).click();
     await expect(page.locator('.idp-step-btn.current.draft')).toBeVisible({ timeout: 3000 });
   });
 
@@ -481,7 +491,7 @@ test.describe('AL-D1-005 — Status per Button ändern', () => {
     await page.getByRole('button', { name: /Pardur/i }).first().click();
     await page.locator('#nav-ideas').click();
     await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
-    await page.locator('.icard').filter({ hasText: 'Status-Button-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Status-Button-Idee' }).click();
     // All step buttons should be disabled for non-owner
     const btnDoingCount = await page.locator('.idp-step-btn[disabled]').count();
     expect(btnDoingCount).toBe(3);
@@ -553,16 +563,16 @@ test.describe('AL-D1-007 — Frist-Überschreitungsanzeige', () => {
 
   test('overdue indicator shown in detail panel for past due date', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Overdue-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Overdue-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .idp-overdue')).toBeVisible({ timeout: 3000 });
     await expect(page.locator('#ideas-detail-panel .idp-overdue')).toContainText('Frist überschritten');
   });
 
   test('overdue indicator NOT shown after idea is set to Vollendet', async ({ page, request: apiCtx }) => {
-    await apiCtx.patch(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/status`,
+    await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'done' } });
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Overdue-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Overdue-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .idp-overdue')).toBeHidden({ timeout: 3000 });
   });
 
@@ -584,13 +594,13 @@ test.describe('AL-D1-008 — Idee abstimmen', () => {
 
   test('vote button is visible on idea card', async ({ page }) => {
     await goToIdeasPage(page);
-    const card = page.locator('.icard').filter({ hasText: 'Vote-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Vote-Idee' }).first();
     await expect(card.locator('.icard-vote-btn')).toBeVisible({ timeout: 3000 });
   });
 
   test('clicking vote button increases vote count', async ({ page }) => {
     await goToIdeasPage(page);
-    const card = page.locator('.icard').filter({ hasText: 'Vote-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Vote-Idee' }).first();
     const voteBtn = card.locator('.icard-vote-btn');
     const initialText = await voteBtn.textContent();
     const initialCount = parseInt(initialText?.match(/\d+/)?.[0] || '0');
@@ -600,7 +610,7 @@ test.describe('AL-D1-008 — Idee abstimmen', () => {
 
   test('clicking vote button again removes vote (toggle)', async ({ page }) => {
     await goToIdeasPage(page);
-    const card = page.locator('.icard').filter({ hasText: 'Vote-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Vote-Idee' }).first();
     const voteBtn = card.locator('.icard-vote-btn');
     // Vote
     await voteBtn.click();
@@ -612,7 +622,7 @@ test.describe('AL-D1-008 — Idee abstimmen', () => {
 
   test('voted button has voted CSS class', async ({ page }) => {
     await goToIdeasPage(page);
-    const card = page.locator('.icard').filter({ hasText: 'Vote-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Vote-Idee' }).first();
     await card.locator('.icard-vote-btn').click();
     await expect(card.locator('.icard-vote-btn')).toHaveClass(/voted/, { timeout: 3000 });
   });
@@ -628,9 +638,9 @@ test.describe('AL-D2-001 — Kommentare anzeigen', () => {
     const idea = await createTestIdea(apiCtx, WORLD_ID, { title: 'Comment-Anzeige-Idee' });
     testIdeaId = idea.id;
     // Add 2 comments via API
-    await apiCtx.post(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/comments`,
+    await apiCtx.post(`/api/ideas/${testIdeaId}/comments`,
       { headers: ADMIN_HEADERS, data: { body: 'Erster Kommentar' } });
-    await apiCtx.post(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/comments`,
+    await apiCtx.post(`/api/ideas/${testIdeaId}/comments`,
       { headers: ADMIN_HEADERS, data: { body: 'Zweiter Kommentar' } });
   });
 
@@ -640,14 +650,14 @@ test.describe('AL-D2-001 — Kommentare anzeigen', () => {
 
   test('comments are visible in the detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Anzeige-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Anzeige-Idee' }).click();
     await expect(page.locator('#idp-comments-area')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('#idp-comments-area .idp-comment')).toHaveCount(2, { timeout: 5000 });
   });
 
   test('each comment shows creator and body', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Anzeige-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Anzeige-Idee' }).click();
     await expect(page.locator('#idp-comments-area')).toContainText('Erster Kommentar', { timeout: 5000 });
     await expect(page.locator('#idp-comments-area')).toContainText('Zweiter Kommentar');
   });
@@ -664,7 +674,7 @@ test.describe('AL-D2-002 — Ältere Kommentare laden', () => {
     testIdeaId = idea.id;
     // Add 4 comments (more than the default 2)
     for (let i = 1; i <= 4; i++) {
-      await apiCtx.post(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/comments`,
+      await apiCtx.post(`/api/ideas/${testIdeaId}/comments`,
         { headers: ADMIN_HEADERS, data: { body: `Kommentar ${i}` } });
     }
   });
@@ -675,14 +685,14 @@ test.describe('AL-D2-002 — Ältere Kommentare laden', () => {
 
   test('expander button appears when there are more than 2 comments', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Expand-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Expand-Idee' }).click();
     await expect(page.locator('.idp-cmt-expander')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('.idp-cmt-expander')).toContainText('ältere');
   });
 
   test('clicking expander loads all comments', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Expand-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Expand-Idee' }).click();
     await page.locator('.idp-cmt-expander').click();
     await expect(page.locator('#idp-comments-area .idp-comment')).toHaveCount(4, { timeout: 5000 });
   });
@@ -706,13 +716,13 @@ test.describe('AL-D2-003 — Kommentar erstellen', () => {
 
   test('logged-in user sees comment compose box', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
     await expect(page.locator('#idp-cmt-input')).toBeVisible({ timeout: 5000 });
   });
 
   test('submitting a comment adds it to the list', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
     await expect(page.locator('#idp-cmt-input')).toBeVisible({ timeout: 5000 });
     await page.locator('#idp-cmt-input').fill(commentText);
     await page.locator('#idp-comments-area .btn-primary').click();
@@ -722,7 +732,7 @@ test.describe('AL-D2-003 — Kommentar erstellen', () => {
   test('non-logged-in user sees "Melde dich an" note instead of compose box', async ({ page }) => {
     // Access the page without logging in is blocked, so test via page evaluation
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
     // Simulate logged-out state check: guest-note only appears when auth.loggedIn is false
     // Since we ARE logged in, verify the compose box IS visible (not the guest note)
     await expect(page.locator('#idp-cmt-input')).toBeVisible({ timeout: 5000 });
@@ -747,20 +757,20 @@ test.describe('AL-D3-001 — Aktivitätslog anzeigen', () => {
 
   test('activity log section is visible in detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Activity-Log-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Activity-Log-Idee' }).click();
     await expect(page.locator('#idp-activity-area')).toBeVisible({ timeout: 5000 });
   });
 
   test('activity log shows created entry', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Activity-Log-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Activity-Log-Idee' }).click();
     // Wait for activity to load
     await expect(page.locator('#idp-activity-area .ideas-act-entry')).toHaveCount(1, { timeout: 5000 });
   });
 
   test('activity icons have correct CSS classes', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Activity-Log-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Activity-Log-Idee' }).click();
     await expect(page.locator('#idp-activity-area .ideas-act-ico.created')).toBeVisible({ timeout: 5000 });
   });
 
@@ -781,35 +791,35 @@ test.describe('AL-D3-002 — Aktivitätseinträge automatisch erstellen', () => 
   });
 
   test('creating an idea produces a "created" activity entry via API', async ({ request: apiCtx }) => {
-    const res = await apiCtx.get(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/activity`,
+    const res = await apiCtx.get(`/api/ideas/${testIdeaId}/activity`,
       { headers: ADMIN_HEADERS });
     const activity = await res.json();
     expect(activity.some(a => a.type === 'created')).toBe(true);
   });
 
   test('changing status produces a "status" activity entry via API', async ({ request: apiCtx }) => {
-    await apiCtx.patch(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/status`,
+    await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'doing' } });
-    const res = await apiCtx.get(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/activity`,
+    const res = await apiCtx.get(`/api/ideas/${testIdeaId}/activity`,
       { headers: ADMIN_HEADERS });
     const activity = await res.json();
     expect(activity.some(a => a.type === 'status')).toBe(true);
   });
 
   test('adding a comment produces a "comment" activity entry via API', async ({ request: apiCtx }) => {
-    await apiCtx.post(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/comments`,
+    await apiCtx.post(`/api/ideas/${testIdeaId}/comments`,
       { headers: ADMIN_HEADERS, data: { body: 'Test-Kommentar für Aktivität' } });
-    const res = await apiCtx.get(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/activity`,
+    const res = await apiCtx.get(`/api/ideas/${testIdeaId}/activity`,
       { headers: ADMIN_HEADERS });
     const activity = await res.json();
     expect(activity.some(a => a.type === 'comment')).toBe(true);
   });
 
   test('activity shows in detail panel after status change', async ({ page, request: apiCtx }) => {
-    await apiCtx.patch(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/status`,
+    await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'doing' } });
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Auto-Activity-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Auto-Activity-Idee' }).click();
     // Should have 2 entries: created + status
     await expect(page.locator('#idp-activity-area .ideas-act-entry')).toHaveCount(2, { timeout: 5000 });
     await expect(page.locator('#idp-activity-area .ideas-act-ico.status')).toBeVisible();
@@ -824,49 +834,57 @@ test.describe('AL-D4-001 — Wiki-Stub bei Vollendet erstellen', () => {
   let testIdeaId;
 
   test.beforeEach(async ({ request: apiCtx }) => {
-    const idea = await createTestIdea(apiCtx, WORLD_ID, { title: stubTitle });
+    const idea = await createTestIdea(apiCtx, WORLD_ID, { title: stubTitle, tags: ['pardur'] });
     testIdeaId = idea.id;
   });
 
   test.afterEach(async ({ request: apiCtx }) => {
-    try { await deleteTestIdea(apiCtx, WORLD_ID, testIdeaId); } catch {}
+    if (testIdeaId) await deleteTestIdea(apiCtx, WORLD_ID, testIdeaId);
     // Clean up wiki stub
     const wRes = await apiCtx.get(`/api/wiki?worldId=${WORLD_ID}`, { headers: ADMIN_HEADERS });
-    if (wRes.ok()) {
-      const entries = await wRes.json();
-      const stub = entries.find(e => e.title === stubTitle);
-      if (stub) await apiCtx.delete(`/api/wiki/${stub.id}`, { headers: ADMIN_HEADERS });
+    expect(wRes.ok()).toBeTruthy();
+    const entries = await wRes.json();
+    const stub = entries.find(e => e.title === stubTitle);
+    if (stub) {
+      const deleted = await apiCtx.delete(`/api/wiki/${stub.id}`, { headers: ADMIN_HEADERS });
+      expect(deleted.ok()).toBeTruthy();
     }
   });
 
   test('setting status to done creates a wiki stub via API', async ({ request: apiCtx }) => {
-    const patchRes = await apiCtx.patch(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/status`,
+    const patchRes = await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'done' } });
+    expect(patchRes.ok()).toBeTruthy();
     const updated = await patchRes.json();
     expect(updated.wikiStubCreated).toBe(true);
   });
 
   test('wiki stub exists in wiki after status set to done', async ({ request: apiCtx }) => {
-    await apiCtx.patch(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/status`,
+    await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'done' } });
-    const wRes = await apiCtx.get(`/api/worlds/${WORLD_ID}/wiki/pages`, { headers: ADMIN_HEADERS });
-    if (wRes.ok()) {
-      const entries = await wRes.json();
-      expect(entries.some(e => e.title === stubTitle)).toBe(true);
-    }
+    const wRes = await apiCtx.get(`/api/wiki?worldId=${WORLD_ID}`, { headers: ADMIN_HEADERS });
+    expect(wRes.ok()).toBeTruthy();
+    const entries = await wRes.json();
+    expect(entries.some(e => e.title === stubTitle)).toBe(true);
   });
 
   test('setting done twice does not create duplicate wiki stub (wikiStubCreated=false on second)', async ({ request: apiCtx }) => {
-    await apiCtx.patch(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/status`,
+    const firstRes = await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'done' } });
+    expect(firstRes.ok()).toBeTruthy();
+    expect((await firstRes.json()).wikiStubCreated).toBe(true);
     // Reset to draft
-    await apiCtx.patch(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/status`,
+    await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'draft' } });
     // Set to done again
-    const secondRes = await apiCtx.patch(`/api/worlds/${WORLD_ID}/ideas/${testIdeaId}/status`,
+    const secondRes = await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'done' } });
+    expect(secondRes.ok()).toBeTruthy();
     const second = await secondRes.json();
     expect(second.wikiStubCreated).toBe(false);
+    const wikiRes = await apiCtx.get(`/api/wiki?worldId=${WORLD_ID}`, { headers: ADMIN_HEADERS });
+    expect(wikiRes.ok()).toBeTruthy();
+    expect((await wikiRes.json()).filter(entry => entry.title === stubTitle)).toHaveLength(1);
   });
 
 });
@@ -878,24 +896,26 @@ test.describe('AL-D4-002 — Wiki-Stub-Toast anzeigen', () => {
   let testIdeaId;
 
   test.beforeEach(async ({ request: apiCtx }) => {
-    const idea = await createTestIdea(apiCtx, WORLD_ID, { title: stubTitle });
+    const idea = await createTestIdea(apiCtx, WORLD_ID, { title: stubTitle, tags: ['pardur'] });
     testIdeaId = idea.id;
   });
 
   test.afterEach(async ({ request: apiCtx }) => {
-    try { await deleteTestIdea(apiCtx, WORLD_ID, testIdeaId); } catch {}
+    if (testIdeaId) await deleteTestIdea(apiCtx, WORLD_ID, testIdeaId);
     // Clean up wiki stub
-    const wRes = await apiCtx.get(`/api/worlds/${WORLD_ID}/wiki/pages`, { headers: ADMIN_HEADERS });
-    if (wRes.ok()) {
-      const entries = await wRes.json();
-      const stub = entries.find(e => e.title === stubTitle);
-      if (stub) await apiCtx.delete(`/api/wiki/${stub.id}`, { headers: ADMIN_HEADERS });
+    const wRes = await apiCtx.get(`/api/wiki?worldId=${WORLD_ID}`, { headers: ADMIN_HEADERS });
+    expect(wRes.ok()).toBeTruthy();
+    const entries = await wRes.json();
+    const stub = entries.find(e => e.title === stubTitle);
+    if (stub) {
+      const deleted = await apiCtx.delete(`/api/wiki/${stub.id}`, { headers: ADMIN_HEADERS });
+      expect(deleted.ok()).toBeTruthy();
     }
   });
 
   test('wiki stub toast appears when idea set to Vollendet', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: stubTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: stubTitle }).click();
     await page.locator('.idp-step-btn').filter({ hasText: 'Vollendet' }).click();
     await expect(page.locator('#wiki-stub-toast')).toHaveClass(/show/, { timeout: 5000 });
     await expect(page.locator('#wiki-stub-toast-text')).toContainText(stubTitle);
@@ -903,7 +923,7 @@ test.describe('AL-D4-002 — Wiki-Stub-Toast anzeigen', () => {
 
   test('toast contains Seite öffnen link', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: stubTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: stubTitle }).click();
     await page.locator('.idp-step-btn').filter({ hasText: 'Vollendet' }).click();
     await expect(page.locator('#wiki-stub-toast')).toHaveClass(/show/, { timeout: 5000 });
     await expect(page.locator('#wiki-stub-toast a')).toContainText('Seite öffnen');
@@ -911,7 +931,7 @@ test.describe('AL-D4-002 — Wiki-Stub-Toast anzeigen', () => {
 
   test('toast close button hides the toast', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: stubTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: stubTitle }).click();
     await page.locator('.idp-step-btn').filter({ hasText: 'Vollendet' }).click();
     await expect(page.locator('#wiki-stub-toast')).toHaveClass(/show/, { timeout: 5000 });
     await page.locator('.wiki-stub-toast-close').click();
@@ -920,7 +940,7 @@ test.describe('AL-D4-002 — Wiki-Stub-Toast anzeigen', () => {
 
   test('clicking Seite öffnen navigates to wiki page', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: stubTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: stubTitle }).click();
     await page.locator('.idp-step-btn').filter({ hasText: 'Vollendet' }).click();
     await expect(page.locator('#wiki-stub-toast')).toHaveClass(/show/, { timeout: 5000 });
     await page.locator('#wiki-stub-toast a').click();
@@ -949,14 +969,14 @@ test.describe('AL-D4-003 — Auto-Links zu Wiki-Einträgen', () => {
 
   test('Markdown wiki links in description are rendered as anchor tags', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'WikiLink-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'WikiLink-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .md-body a.wiki')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('#ideas-detail-panel .md-body a.wiki')).toContainText(wikiTitle);
   });
 
   test('clicking a wiki link navigates to the wiki page', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'WikiLink-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'WikiLink-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .md-body a.wiki')).toBeVisible({ timeout: 5000 });
     await page.locator('#ideas-detail-panel .md-body a.wiki').first().click();
     await expect(page.locator('#page-wiki')).toHaveClass(/active/, { timeout: 5000 });
@@ -1006,11 +1026,11 @@ test.describe('AL-D-003-ext — Tag-Filter detailliert', () => {
     await goToIdeasPage(page);
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'alpha' }).click();
     // Alpha-only and both-tagged ideas must be visible
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Alpha' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Both' })).toBeVisible();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Alpha' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Both' })).toBeVisible();
     // Beta-only and untagged must be hidden
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Beta' })).toBeHidden();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-None' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Beta' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-None' })).toBeHidden();
   });
 
   test('selecting two tags shows ideas matching either (OR logic across tags)', async ({ page }) => {
@@ -1018,10 +1038,10 @@ test.describe('AL-D-003-ext — Tag-Filter detailliert', () => {
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'alpha' }).click();
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'beta' }).click();
     // All tagged ideas appear; untagged stays hidden
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Alpha' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Beta' })).toBeVisible();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Both' })).toBeVisible();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-None' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Alpha' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Beta' })).toBeVisible();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Both' })).toBeVisible();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-None' })).toBeHidden();
   });
 
   test('clicking an active tag again deselects it', async ({ page }) => {
@@ -1032,26 +1052,38 @@ test.describe('AL-D-003-ext — Tag-Filter detailliert', () => {
     await btn.click();
     await expect(btn).not.toHaveClass(/active/);
     // Untagged idea should be visible again
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-None' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-None' })).toBeVisible({ timeout: 3000 });
   });
 
   test('column counter reflects filtered count', async ({ page }) => {
     await goToIdeasPage(page);
-    // Before filter: counter >= 4 (our 4 ideas, possibly more from other tests)
-    const totalBefore = parseInt(await page.locator('#ideas-cnt-draft').textContent() || '0');
+    const cards = page.locator('#ideas-cards-draft .icard');
+    const counter = page.locator('#ideas-cnt-draft');
+    await expect(cards.filter({ hasText: 'Filter-Alpha' })).toBeVisible();
+    await expect(cards.filter({ hasText: 'Filter-Beta' })).toBeVisible();
+    await expect(cards.filter({ hasText: 'Filter-Both' })).toBeVisible();
+    await expect(cards.filter({ hasText: 'Filter-None' })).toBeVisible();
+    const totalBefore = await cards.count();
+    expect(totalBefore).toBeGreaterThanOrEqual(4);
+    await expect(counter).toHaveText(String(totalBefore));
+
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'alpha' }).click();
-    const totalAfter = parseInt(await page.locator('#ideas-cnt-draft').textContent() || '0');
-    // After filtering by 'alpha', counter should show fewer items (alpha + both = 2)
+    await expect(cards.filter({ hasText: 'Filter-Beta' })).toBeHidden();
+    await expect(cards.filter({ hasText: 'Filter-None' })).toBeHidden();
+    await expect(cards.filter({ hasText: 'Filter-Alpha' })).toBeVisible();
+    await expect(cards.filter({ hasText: 'Filter-Both' })).toBeVisible();
+    const totalAfter = await cards.count();
     expect(totalAfter).toBeLessThan(totalBefore);
+    await expect(counter).toHaveText(String(totalAfter));
   });
 
   test('"Alle" button resets multi-tag filter', async ({ page }) => {
     await goToIdeasPage(page);
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'alpha' }).click();
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'beta' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-None' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-None' })).toBeHidden();
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'Alle' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-None' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-None' })).toBeVisible({ timeout: 3000 });
     await expect(page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'Alle' })).toHaveClass(/active/);
   });
 
@@ -1066,7 +1098,7 @@ test.describe('AL-D-008 — Nur-meine-Filter', () => {
     const adminIdea = await createTestIdea(apiCtx, WORLD_ID, { title: 'NurMeine-Admin-Idee' });
     adminIdeaId = adminIdea.id;
     // Create an idea as the regular user
-    const res = await apiCtx.post(`/api/worlds/${WORLD_ID}/ideas`, {
+    const res = await apiCtx.post(`/api/ideas`, {
       headers: USER_HEADERS,
       data: { title: 'NurMeine-User-Idee', tags: [] },
     });
@@ -1087,20 +1119,20 @@ test.describe('AL-D-008 — Nur-meine-Filter', () => {
   test('activating "Nur meine" shows only ideas created by the logged-in user', async ({ page }) => {
     // Logged in as admin
     await goToIdeasPage(page);
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible();
     await page.locator('#ideas-mine-btn').click();
     // Admin's own idea stays visible; user's idea is hidden
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden();
   });
 
   test('deactivating "Nur meine" restores all ideas', async ({ page }) => {
     await goToIdeasPage(page);
     await page.locator('#ideas-mine-btn').click();
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden({ timeout: 3000 });
     await page.locator('#ideas-mine-btn').click();
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 3000 });
   });
 
   test('"Nur meine" button gets active class when enabled', async ({ page }) => {
@@ -1118,11 +1150,11 @@ test.describe('AL-D-008 — Nur-meine-Filter', () => {
     await page.locator('#nav-ideas').click();
     await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
 
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 5000 });
     await page.locator('#ideas-mine-btn').click();
     // Regular user sees only their own idea; admin's idea is hidden
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeHidden();
   });
 
   test('"Nur meine" and tag filter work together (AND combination)', async ({ page, request: apiCtx }) => {
@@ -1140,9 +1172,9 @@ test.describe('AL-D-008 — Nur-meine-Filter', () => {
     await tagBtn.click();
 
     // Only admin's idea with 'exklusiv' tag should be visible
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-Admin-Tagged' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeHidden();
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-Admin-Tagged' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden();
 
     await deleteTestIdea(apiCtx, WORLD_ID, taggedIdea.id);
   });
@@ -1167,7 +1199,7 @@ test.describe('AL-D-009 — Normaler Benutzer kann Ideen erstellen und filtern',
   test.afterEach(async ({ request: apiCtx }) => {
     if (taggedAdminIdeaId) await deleteTestIdea(apiCtx, WORLD_ID, taggedAdminIdeaId);
     // Clean up any idea the user created via UI
-    const res = await apiCtx.get(`/api/worlds/${WORLD_ID}/ideas`, { headers: ADMIN_HEADERS });
+    const res = await apiCtx.get(`/api/ideas`, { headers: ADMIN_HEADERS });
     if (res.ok()) {
       const ideas = await res.json();
       const userCreated = ideas.find(i => i.title === userIdeaTitle);
@@ -1204,7 +1236,7 @@ test.describe('AL-D-009 — Normaler Benutzer kann Ideen erstellen und filtern',
   });
 
   test('regular user can create idea via API (backend allows USER role)', async ({ request: apiCtx }) => {
-    const res = await apiCtx.post(`/api/worlds/${WORLD_ID}/ideas`, {
+    const res = await apiCtx.post(`/api/ideas`, {
       headers: USER_HEADERS,
       data: { title: userIdeaTitle, tags: ['test'] },
     });
@@ -1227,7 +1259,7 @@ test.describe('AL-D-009 — Normaler Benutzer kann Ideen erstellen und filtern',
     await tagBtn.click();
     await expect(tagBtn).toHaveClass(/active/);
     // Tagged admin idea must still be visible; untagged ideas are hidden
-    await expect(page.locator('.icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeVisible({ timeout: 3000 });
   });
 
   test('regular user can reset tag filter with "Alle"', async ({ page }) => {
@@ -1245,12 +1277,12 @@ test.describe('AL-D-009 — Normaler Benutzer kann Ideen erstellen und filtern',
     await mineBtn.click();
     await expect(mineBtn).toHaveClass(/active/, { timeout: 2000 });
     // Admin-created idea should be hidden; user has no own ideas here so board can be empty
-    await expect(page.locator('.icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeHidden();
   });
 
   test('regular user own idea appears when "Nur meine" is active', async ({ page, request: apiCtx }) => {
     // Create an idea as user via API first
-    const res = await apiCtx.post(`/api/worlds/${WORLD_ID}/ideas`, {
+    const res = await apiCtx.post(`/api/ideas`, {
       headers: USER_HEADERS,
       data: { title: userIdeaTitle, tags: [] },
     });
@@ -1259,8 +1291,8 @@ test.describe('AL-D-009 — Normaler Benutzer kann Ideen erstellen und filtern',
 
     await goToIdeasPageAsUser(page);
     await page.locator('#ideas-mine-btn').click();
-    await expect(page.locator('.icard').filter({ hasText: userIdeaTitle })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: userIdeaTitle })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeHidden();
 
     await deleteTestIdea(apiCtx, WORLD_ID, userIdea.id);
   });

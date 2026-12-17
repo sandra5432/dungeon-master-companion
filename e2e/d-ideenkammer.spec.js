@@ -114,16 +114,16 @@ test.describe('AL-D-003 — Tag-Filterleiste', () => {
   test('clicking a tag filters the board (hides untagged idea)', async ({ page }) => {
     await goToIdeasPage(page);
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'drachen' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Tag-Idee-Drachen' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Tag-Idee-Drachen' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeHidden();
   });
 
   test('"Alle" button resets the tag filter', async ({ page }) => {
     await goToIdeasPage(page);
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'drachen' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeHidden();
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'Alle' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Tag-Idee-Kein-Tag' })).toBeVisible({ timeout: 3000 });
   });
 
 });
@@ -193,7 +193,7 @@ test.describe('AL-D-005 — Kompaktansicht umschalten', () => {
 
   test('activating compact mode hides description and tags on cards', async ({ page }) => {
     await goToIdeasPage(page);
-    const card = page.locator('.icard').filter({ hasText: 'Kompakt-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Kompakt-Idee' }).first();
     await expect(card.locator('.icard-desc')).toBeVisible({ timeout: 3000 });
 
     await page.locator('.ideas-compact-btn').click();
@@ -205,7 +205,7 @@ test.describe('AL-D-005 — Kompaktansicht umschalten', () => {
     await goToIdeasPage(page);
     await page.locator('.ideas-compact-btn').click();
     await page.locator('.ideas-compact-btn').click();
-    const card = page.locator('.icard').filter({ hasText: 'Kompakt-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Kompakt-Idee' }).first();
     await expect(card.locator('.icard-desc')).toBeVisible({ timeout: 2000 });
   });
 
@@ -215,12 +215,22 @@ test.describe('AL-D-005 — Kompaktansicht umschalten', () => {
 
 test.describe('AL-D-006 — Standard-Tags', () => {
 
-  test('create modal shows pardur and eldorheim as default tag chips', async ({ page }) => {
+  test('create modal shows configured worlds as default tag chips', async ({ page, request: apiCtx }) => {
+    const response = await apiCtx.get('/api/worlds', { headers: ADMIN_HEADERS });
+    expect(response.ok()).toBeTruthy();
+    const worlds = await response.json();
+    const expectedTags = worlds.map(world => world.name.toLowerCase()).sort();
+    expect(expectedTags.length).toBeGreaterThan(0);
+
     await goToIdeasPage(page);
     await page.locator('#ideas-add-btn').click();
     await expect(page.locator('#ideas-modal-bg')).toHaveClass(/open/, { timeout: 3000 });
-    await expect(page.locator('.ideas-default-tag').filter({ hasText: 'pardur' })).toBeVisible();
-    await expect(page.locator('.ideas-default-tag').filter({ hasText: 'eldorheim' })).toBeVisible();
+    const chips = page.locator('#ideas-default-tags .ideas-default-tag');
+    await expect(chips).toHaveCount(expectedTags.length);
+    await expect.poll(async () => (await chips.allTextContents()).sort()).toEqual(expectedTags);
+    for (const tag of new Set(expectedTags)) {
+      await expect(page.locator('#ideas-default-tags').getByRole('button', { name: tag, exact: true }).first()).toBeVisible();
+    }
     await page.locator('#ideas-modal-bg .m-close').click();
   });
 
@@ -307,21 +317,21 @@ test.describe('AL-D1-002 — Idee bearbeiten', () => {
 
   test('owner sees Bearbeiten button in detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: originalTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: originalTitle }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     await expect(page.locator('#ideas-detail-panel .btn').filter({ hasText: 'Bearbeiten' })).toBeVisible();
   });
 
   test('editing an idea updates the title in the board', async ({ page, request: apiCtx }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: originalTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: originalTitle }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     await page.locator('#ideas-detail-panel .btn').filter({ hasText: 'Bearbeiten' }).click();
     await expect(page.locator('#ideas-modal-bg')).toHaveClass(/open/, { timeout: 3000 });
     await page.locator('#idea-f-title').fill(updatedTitle);
     await page.locator('#ideas-modal-bg .btn-primary').click();
     await expect(page.locator('#ideas-modal-bg')).not.toHaveClass(/open/, { timeout: 5000 });
-    await expect(page.locator('.icard').filter({ hasText: updatedTitle })).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: updatedTitle })).toBeVisible({ timeout: 5000 });
     // revert for cleanup
     await apiCtx.put(`/api/ideas/${testIdeaId}`,
       { headers: ADMIN_HEADERS, data: { title: originalTitle, tags: [] } });
@@ -334,7 +344,7 @@ test.describe('AL-D1-002 — Idee bearbeiten', () => {
     await page.locator('#nav-ideas').click();
     await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
 
-    await page.locator('.icard').filter({ hasText: originalTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: originalTitle }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     await expect(page.locator('#ideas-detail-panel .btn').filter({ hasText: 'Bearbeiten' })).toBeHidden();
     await expect(page.locator('#ideas-detail-panel .btn-danger')).toBeHidden();
@@ -350,12 +360,12 @@ test.describe('AL-D1-003 — Idee löschen', () => {
   test('owner can delete own idea via detail panel', async ({ page, request: apiCtx }) => {
     const idea = await createTestIdea(apiCtx, WORLD_ID, { title: titleToDelete });
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: titleToDelete }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: titleToDelete }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     page.on('dialog', dialog => dialog.accept());
     await page.locator('#ideas-detail-panel .btn-danger').click();
     await expect(page.locator('#ideas-detail-panel')).not.toHaveClass(/open/, { timeout: 5000 });
-    await expect(page.locator('.icard').filter({ hasText: titleToDelete })).toBeHidden({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: titleToDelete })).toBeHidden({ timeout: 3000 });
   });
 
 });
@@ -380,31 +390,31 @@ test.describe('AL-D1-004 — Idee Detail-Panel öffnen', () => {
 
   test('clicking a card opens the detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
   });
 
   test('detail panel shows the idea title', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .idp-title')).toContainText('Detail-Panel-Idee', { timeout: 3000 });
   });
 
   test('detail panel shows description rendered as markdown', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .md-body')).toBeVisible({ timeout: 3000 });
   });
 
   test('detail panel shows status progress bar', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .idp-progress')).toBeVisible({ timeout: 3000 });
   });
 
   test('close button hides the detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     await page.locator('.idp-close').click();
     await expect(page.locator('#ideas-detail-panel')).not.toHaveClass(/open/, { timeout: 2000 });
@@ -412,13 +422,13 @@ test.describe('AL-D1-004 — Idee Detail-Panel öffnen', () => {
 
   test('Kommentare section is visible in the detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#idp-comments-area')).toBeVisible({ timeout: 5000 });
   });
 
   test('Aktivität section is visible in the detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Detail-Panel-Idee' }).click();
     await expect(page.locator('#idp-activity-area')).toBeVisible({ timeout: 5000 });
   });
 
@@ -442,7 +452,7 @@ test.describe('AL-D1-005 — Status per Button ändern', () => {
 
   test('status buttons are shown in detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Status-Button-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Status-Button-Idee' }).click();
     await expect(page.locator('.idp-step-btn').filter({ hasText: 'Entwurf' })).toBeVisible({ timeout: 3000 });
     await expect(page.locator('.idp-step-btn').filter({ hasText: 'In Arbeit' })).toBeVisible();
     await expect(page.locator('.idp-step-btn').filter({ hasText: 'Vollendet' })).toBeVisible();
@@ -450,7 +460,7 @@ test.describe('AL-D1-005 — Status per Button ändern', () => {
 
   test('clicking "In Arbeit" moves idea to doing column', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Status-Button-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Status-Button-Idee' }).click();
     await page.locator('.idp-step-btn').filter({ hasText: 'In Arbeit' }).click();
     await expect(page.locator('#ideas-cards-doing .icard').filter({ hasText: 'Status-Button-Idee' }))
       .toBeVisible({ timeout: 5000 });
@@ -459,7 +469,7 @@ test.describe('AL-D1-005 — Status per Button ändern', () => {
 
   test('status button for current status has current class', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Status-Button-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Status-Button-Idee' }).click();
     await expect(page.locator('.idp-step-btn.current.draft')).toBeVisible({ timeout: 3000 });
   });
 
@@ -469,7 +479,7 @@ test.describe('AL-D1-005 — Status per Button ändern', () => {
     await page.getByRole('button', { name: /Pardur/i }).first().click();
     await page.locator('#nav-ideas').click();
     await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
-    await page.locator('.icard').filter({ hasText: 'Status-Button-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Status-Button-Idee' }).click();
     const btnDoingCount = await page.locator('.idp-step-btn[disabled]').count();
     expect(btnDoingCount).toBe(3);
   });
@@ -536,7 +546,7 @@ test.describe('AL-D1-007 — Frist-Überschreitungsanzeige', () => {
 
   test('overdue indicator shown in detail panel for past due date', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Overdue-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Overdue-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .idp-overdue')).toBeVisible({ timeout: 3000 });
     await expect(page.locator('#ideas-detail-panel .idp-overdue')).toContainText('Frist überschritten');
   });
@@ -545,7 +555,7 @@ test.describe('AL-D1-007 — Frist-Überschreitungsanzeige', () => {
     await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'done' } });
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Overdue-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Overdue-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .idp-overdue')).toBeHidden({ timeout: 3000 });
   });
 
@@ -567,13 +577,13 @@ test.describe('AL-D1-008 — Idee abstimmen', () => {
 
   test('vote button is visible on idea card', async ({ page }) => {
     await goToIdeasPage(page);
-    const card = page.locator('.icard').filter({ hasText: 'Vote-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Vote-Idee' }).first();
     await expect(card.locator('.icard-vote-btn')).toBeVisible({ timeout: 3000 });
   });
 
   test('clicking vote button increases vote count', async ({ page }) => {
     await goToIdeasPage(page);
-    const card = page.locator('.icard').filter({ hasText: 'Vote-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Vote-Idee' }).first();
     const voteBtn = card.locator('.icard-vote-btn');
     const initialText = await voteBtn.textContent();
     const initialCount = parseInt(initialText?.match(/\d+/)?.[0] || '0');
@@ -583,7 +593,7 @@ test.describe('AL-D1-008 — Idee abstimmen', () => {
 
   test('clicking vote button again removes vote (toggle)', async ({ page }) => {
     await goToIdeasPage(page);
-    const card = page.locator('.icard').filter({ hasText: 'Vote-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Vote-Idee' }).first();
     const voteBtn = card.locator('.icard-vote-btn');
     await voteBtn.click();
     await expect(voteBtn).toHaveClass(/voted/, { timeout: 3000 });
@@ -593,7 +603,7 @@ test.describe('AL-D1-008 — Idee abstimmen', () => {
 
   test('voted button has voted CSS class', async ({ page }) => {
     await goToIdeasPage(page);
-    const card = page.locator('.icard').filter({ hasText: 'Vote-Idee' }).first();
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: 'Vote-Idee' }).first();
     await card.locator('.icard-vote-btn').click();
     await expect(card.locator('.icard-vote-btn')).toHaveClass(/voted/, { timeout: 3000 });
   });
@@ -620,14 +630,14 @@ test.describe('AL-D2-001 — Kommentare anzeigen', () => {
 
   test('comments are visible in the detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Anzeige-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Anzeige-Idee' }).click();
     await expect(page.locator('#idp-comments-area')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('#idp-comments-area .idp-comment')).toHaveCount(2, { timeout: 5000 });
   });
 
   test('each comment shows creator and body', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Anzeige-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Anzeige-Idee' }).click();
     await expect(page.locator('#idp-comments-area')).toContainText('Erster Kommentar', { timeout: 5000 });
     await expect(page.locator('#idp-comments-area')).toContainText('Zweiter Kommentar');
   });
@@ -654,14 +664,14 @@ test.describe('AL-D2-002 — Ältere Kommentare laden', () => {
 
   test('expander button appears when there are more than 2 comments', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Expand-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Expand-Idee' }).click();
     await expect(page.locator('.idp-cmt-expander')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('.idp-cmt-expander')).toContainText('ältere');
   });
 
   test('clicking expander loads all comments', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Expand-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Expand-Idee' }).click();
     await page.locator('.idp-cmt-expander').click();
     await expect(page.locator('#idp-comments-area .idp-comment')).toHaveCount(4, { timeout: 5000 });
   });
@@ -685,13 +695,13 @@ test.describe('AL-D2-003 — Kommentar erstellen', () => {
 
   test('logged-in user sees comment compose box', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
     await expect(page.locator('#idp-cmt-input')).toBeVisible({ timeout: 5000 });
   });
 
   test('submitting a comment adds it to the list', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
     await expect(page.locator('#idp-cmt-input')).toBeVisible({ timeout: 5000 });
     await page.locator('#idp-cmt-input').fill(commentText);
     await page.locator('#idp-comments-area .btn-primary').click();
@@ -700,7 +710,7 @@ test.describe('AL-D2-003 — Kommentar erstellen', () => {
 
   test('non-logged-in user sees "Melde dich an" note instead of compose box', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Comment-Erstellen-Idee' }).click();
     await expect(page.locator('#idp-cmt-input')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('.idp-guest-note')).toBeHidden();
   });
@@ -723,19 +733,19 @@ test.describe('AL-D3-001 — Aktivitätslog anzeigen', () => {
 
   test('activity log section is visible in detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Activity-Log-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Activity-Log-Idee' }).click();
     await expect(page.locator('#idp-activity-area')).toBeVisible({ timeout: 5000 });
   });
 
   test('activity log shows created entry', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Activity-Log-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Activity-Log-Idee' }).click();
     await expect(page.locator('#idp-activity-area .ideas-act-entry')).toHaveCount(1, { timeout: 5000 });
   });
 
   test('activity icons have correct CSS classes', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Activity-Log-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Activity-Log-Idee' }).click();
     await expect(page.locator('#idp-activity-area .ideas-act-ico.created')).toBeVisible({ timeout: 5000 });
   });
 
@@ -784,7 +794,7 @@ test.describe('AL-D3-002 — Aktivitätseinträge automatisch erstellen', () => 
     await apiCtx.patch(`/api/ideas/${testIdeaId}/status`,
       { headers: ADMIN_HEADERS, data: { status: 'doing' } });
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Auto-Activity-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Auto-Activity-Idee' }).click();
     await expect(page.locator('#idp-activity-area .ideas-act-entry')).toHaveCount(2, { timeout: 5000 });
     await expect(page.locator('#idp-activity-area .ideas-act-ico.status')).toBeVisible();
   });
@@ -867,7 +877,7 @@ test.describe('AL-D4-002 — Wiki-Stub-Toast anzeigen', () => {
 
   test('wiki stub toast appears when idea set to Vollendet', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: stubTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: stubTitle }).click();
     await page.locator('.idp-step-btn').filter({ hasText: 'Vollendet' }).click();
     await expect(page.locator('#wiki-stub-toast')).toHaveClass(/show/, { timeout: 5000 });
     await expect(page.locator('#wiki-stub-toast-text')).toContainText(stubTitle);
@@ -875,7 +885,7 @@ test.describe('AL-D4-002 — Wiki-Stub-Toast anzeigen', () => {
 
   test('toast contains Seite öffnen link', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: stubTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: stubTitle }).click();
     await page.locator('.idp-step-btn').filter({ hasText: 'Vollendet' }).click();
     await expect(page.locator('#wiki-stub-toast')).toHaveClass(/show/, { timeout: 5000 });
     await expect(page.locator('#wiki-stub-toast a')).toContainText('Seite öffnen');
@@ -883,7 +893,7 @@ test.describe('AL-D4-002 — Wiki-Stub-Toast anzeigen', () => {
 
   test('toast close button hides the toast', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: stubTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: stubTitle }).click();
     await page.locator('.idp-step-btn').filter({ hasText: 'Vollendet' }).click();
     await expect(page.locator('#wiki-stub-toast')).toHaveClass(/show/, { timeout: 5000 });
     await page.locator('.wiki-stub-toast-close').click();
@@ -892,7 +902,7 @@ test.describe('AL-D4-002 — Wiki-Stub-Toast anzeigen', () => {
 
   test('clicking Seite öffnen navigates to wiki page', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: stubTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: stubTitle }).click();
     await page.locator('.idp-step-btn').filter({ hasText: 'Vollendet' }).click();
     await expect(page.locator('#wiki-stub-toast')).toHaveClass(/show/, { timeout: 5000 });
     await page.locator('#wiki-stub-toast a').click();
@@ -921,14 +931,14 @@ test.describe('AL-D4-003 — Auto-Links zu Wiki-Einträgen', () => {
 
   test('Markdown wiki links in description are rendered as anchor tags', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'WikiLink-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'WikiLink-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .md-body a.wiki')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('#ideas-detail-panel .md-body a.wiki')).toContainText(wikiTitle);
   });
 
   test('clicking a wiki link navigates to the wiki page', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'WikiLink-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'WikiLink-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel .md-body a.wiki')).toBeVisible({ timeout: 5000 });
     await page.locator('#ideas-detail-panel .md-body a.wiki').first().click();
     await expect(page.locator('#page-wiki')).toHaveClass(/active/, { timeout: 5000 });
@@ -977,20 +987,20 @@ test.describe('AL-D-003-ext — Tag-Filter detailliert', () => {
   test('tag filter applies OR logic: idea with either selected tag is shown', async ({ page }) => {
     await goToIdeasPage(page);
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'alpha' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Alpha' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Both' })).toBeVisible();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Beta' })).toBeHidden();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-None' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Alpha' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Both' })).toBeVisible();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Beta' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-None' })).toBeHidden();
   });
 
   test('selecting two tags shows ideas matching either (OR logic across tags)', async ({ page }) => {
     await goToIdeasPage(page);
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'alpha' }).click();
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'beta' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Alpha' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Beta' })).toBeVisible();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Both' })).toBeVisible();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-None' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Alpha' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Beta' })).toBeVisible();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-Both' })).toBeVisible();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-None' })).toBeHidden();
   });
 
   test('clicking an active tag again deselects it', async ({ page }) => {
@@ -1000,26 +1010,38 @@ test.describe('AL-D-003-ext — Tag-Filter detailliert', () => {
     await expect(btn).toHaveClass(/active/, { timeout: 2000 });
     await btn.click();
     await expect(btn).not.toHaveClass(/active/);
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-None' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-None' })).toBeVisible({ timeout: 3000 });
   });
 
   test('column counter reflects filtered count', async ({ page }) => {
     await goToIdeasPage(page);
-    // Wait for the beforeEach ideas to appear before reading the counter
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-Alpha' })).toBeVisible({ timeout: 5000 });
-    const totalBefore = parseInt(await page.locator('#ideas-cnt-draft').textContent() || '0');
+    const cards = page.locator('#ideas-cards-draft .icard');
+    const counter = page.locator('#ideas-cnt-draft');
+    await expect(cards.filter({ hasText: 'Filter-Alpha' })).toBeVisible();
+    await expect(cards.filter({ hasText: 'Filter-Beta' })).toBeVisible();
+    await expect(cards.filter({ hasText: 'Filter-Both' })).toBeVisible();
+    await expect(cards.filter({ hasText: 'Filter-None' })).toBeVisible();
+    const totalBefore = await cards.count();
+    expect(totalBefore).toBeGreaterThanOrEqual(4);
+    await expect(counter).toHaveText(String(totalBefore));
+
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'alpha' }).click();
-    const totalAfter = parseInt(await page.locator('#ideas-cnt-draft').textContent() || '0');
+    await expect(cards.filter({ hasText: 'Filter-Beta' })).toBeHidden();
+    await expect(cards.filter({ hasText: 'Filter-None' })).toBeHidden();
+    await expect(cards.filter({ hasText: 'Filter-Alpha' })).toBeVisible();
+    await expect(cards.filter({ hasText: 'Filter-Both' })).toBeVisible();
+    const totalAfter = await cards.count();
     expect(totalAfter).toBeLessThan(totalBefore);
+    await expect(counter).toHaveText(String(totalAfter));
   });
 
   test('"Alle" button resets multi-tag filter', async ({ page }) => {
     await goToIdeasPage(page);
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'alpha' }).click();
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'beta' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-None' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-None' })).toBeHidden();
     await page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'Alle' }).click();
-    await expect(page.locator('.icard').filter({ hasText: 'Filter-None' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Filter-None' })).toBeVisible({ timeout: 3000 });
     await expect(page.locator('#ideas-tag-filter-bar .ideas-tfb-btn').filter({ hasText: 'Alle' })).toHaveClass(/active/);
   });
 
@@ -1053,19 +1075,19 @@ test.describe('AL-D-008 — Nur-meine-Filter', () => {
 
   test('activating "Nur meine" shows only ideas created by the logged-in user', async ({ page }) => {
     await goToIdeasPage(page);
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible();
     await page.locator('#ideas-mine-btn').click();
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden();
   });
 
   test('deactivating "Nur meine" restores all ideas', async ({ page }) => {
     await goToIdeasPage(page);
     await page.locator('#ideas-mine-btn').click();
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden({ timeout: 3000 });
     await page.locator('#ideas-mine-btn').click();
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 3000 });
   });
 
   test('"Nur meine" button gets active class when enabled', async ({ page }) => {
@@ -1083,10 +1105,10 @@ test.describe('AL-D-008 — Nur-meine-Filter', () => {
     await page.locator('#nav-ideas').click();
     await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
 
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 5000 });
     await page.locator('#ideas-mine-btn').click();
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeHidden();
   });
 
   test('"Nur meine" and tag filter work together (AND combination)', async ({ page, request: apiCtx }) => {
@@ -1101,9 +1123,9 @@ test.describe('AL-D-008 — Nur-meine-Filter', () => {
       await expect(tagBtn).toBeVisible({ timeout: 3000 });
       await tagBtn.click();
 
-      await expect(page.locator('.icard').filter({ hasText: 'NurMeine-Admin-Tagged' }).first()).toBeVisible({ timeout: 3000 });
-      await expect(page.locator('.icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeHidden();
-      await expect(page.locator('.icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden();
+      await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-Admin-Tagged' }).first()).toBeVisible({ timeout: 3000 });
+      await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-Admin-Idee' })).toBeHidden();
+      await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'NurMeine-User-Idee' })).toBeHidden();
     } finally {
       await deleteTestIdea(apiCtx, WORLD_ID, taggedIdea.id);
     }
@@ -1186,7 +1208,7 @@ test.describe('AL-D-009 — Normaler Benutzer kann Ideen erstellen und filtern',
     await expect(tagBtn).toBeVisible({ timeout: 3000 });
     await tagBtn.click();
     await expect(tagBtn).toHaveClass(/active/);
-    await expect(page.locator('.icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeVisible({ timeout: 3000 });
   });
 
   test('regular user can reset tag filter with "Alle"', async ({ page }) => {
@@ -1203,7 +1225,7 @@ test.describe('AL-D-009 — Normaler Benutzer kann Ideen erstellen und filtern',
     await expect(mineBtn).toBeVisible({ timeout: 3000 });
     await mineBtn.click();
     await expect(mineBtn).toHaveClass(/active/, { timeout: 2000 });
-    await expect(page.locator('.icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeHidden();
   });
 
   test('regular user own idea appears when "Nur meine" is active', async ({ page, request: apiCtx }) => {
@@ -1216,8 +1238,8 @@ test.describe('AL-D-009 — Normaler Benutzer kann Ideen erstellen und filtern',
 
     await goToIdeasPageAsUser(page);
     await page.locator('#ideas-mine-btn').click();
-    await expect(page.locator('.icard').filter({ hasText: userIdeaTitle })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('.icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeHidden();
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: userIdeaTitle })).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('.ideas-cards .icard').filter({ hasText: 'Admin-Seed-Idee' })).toBeHidden();
 
     await deleteTestIdea(apiCtx, WORLD_ID, userIdea.id);
   });
@@ -1227,7 +1249,7 @@ test.describe('AL-D-009 — Normaler Benutzer kann Ideen erstellen und filtern',
 // ── AL-D5-001 / AL-D5-002: Bilder hochladen und löschen ─────────────────────
 
 /** Minimal valid 1×1 pixel WebP (base64). */
-const MINIMAL_WEBP_B64 = 'UklGRiYAAABXRUJQVlA4IBoAAADwAQCdASoBAAEAAkA4JZQCdAEO/gHOAAA=';
+const MINIMAL_WEBP_B64 = 'UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoEAAQAAgA0JaQAA3AA/vv9UAA=';
 
 test.describe('AL-D5-001 / AL-D5-002 — Bilder hochladen und löschen', () => {
   let testIdeaId;
@@ -1243,21 +1265,21 @@ test.describe('AL-D5-001 / AL-D5-002 — Bilder hochladen und löschen', () => {
 
   test('detail panel shows Bilder section', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator(`.icard[data-id="${testIdeaId}"]`).click();
+    await page.locator(`.ideas-cards .icard[data-id="${testIdeaId}"]`).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     await expect(page.locator('#idp-images-section')).toBeVisible({ timeout: 5000 });
   });
 
   test('owner sees + Bild anhängen button in detail panel', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator(`.icard[data-id="${testIdeaId}"]`).click();
+    await page.locator(`.ideas-cards .icard[data-id="${testIdeaId}"]`).click();
     await expect(page.locator('#idp-images-section')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('#idp-image-upload-btn')).toBeVisible();
   });
 
   test('uploading an image adds it to the gallery', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator(`.icard[data-id="${testIdeaId}"]`).click();
+    await page.locator(`.ideas-cards .icard[data-id="${testIdeaId}"]`).click();
     await expect(page.locator('#idp-images-section')).toBeVisible({ timeout: 5000 });
 
     await page.locator('#idp-image-upload-input').setInputFiles({
@@ -1271,7 +1293,7 @@ test.describe('AL-D5-001 / AL-D5-002 — Bilder hochladen und löschen', () => {
 
   test('uploaded image shows 🖼 badge on idea card', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator(`.icard[data-id="${testIdeaId}"]`).click();
+    await page.locator(`.ideas-cards .icard[data-id="${testIdeaId}"]`).click();
     await expect(page.locator('#idp-images-section')).toBeVisible({ timeout: 5000 });
 
     await page.locator('#idp-image-upload-input').setInputFiles({
@@ -1282,14 +1304,14 @@ test.describe('AL-D5-001 / AL-D5-002 — Bilder hochladen und löschen', () => {
 
     await expect(page.locator('#idp-images-gallery .idp-image-thumb')).toHaveCount(1, { timeout: 5000 });
     // Card meta badge should reflect the new image count
-    const card = page.locator(`.icard[data-id="${testIdeaId}"]`);
+    const card = page.locator(`.ideas-cards .icard[data-id="${testIdeaId}"]`);
     await expect(card.locator('.icard-img-count')).toBeVisible({ timeout: 3000 });
     await expect(card.locator('.icard-img-count')).toContainText('1');
   });
 
   test('delete button removes image from gallery', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator(`.icard[data-id="${testIdeaId}"]`).click();
+    await page.locator(`.ideas-cards .icard[data-id="${testIdeaId}"]`).click();
     await expect(page.locator('#idp-images-section')).toBeVisible({ timeout: 5000 });
 
     await page.locator('#idp-image-upload-input').setInputFiles({
@@ -1310,28 +1332,45 @@ test.describe('AL-D5-001 / AL-D5-002 — Bilder hochladen und löschen', () => {
     await page.locator('#nav-ideas').click();
     await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
 
-    await page.locator(`.icard[data-id="${testIdeaId}"]`).click();
+    await page.locator(`.ideas-cards .icard[data-id="${testIdeaId}"]`).click();
     await expect(page.locator('#idp-images-section')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('#idp-image-upload-btn')).toBeHidden();
   });
 
-  test('image upload is rejected for non-WebP files (API)', async ({ request: apiCtx }) => {
+  test('PNG image upload is converted to WebP (API)', async ({ request: apiCtx }) => {
     const res = await apiCtx.post(`/api/ideas/${testIdeaId}/images`, {
       headers: { 'Authorization': ADMIN_HEADERS['Authorization'] },
       multipart: {
-        file: {
-          name: 'bild.png',
-          mimeType: 'image/png',
-          buffer: Buffer.from(MINIMAL_WEBP_B64, 'base64'),
-        },
+        file: { name: 'bild.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAADElEQVR4XmNgIB0AAAA0AAGPmztyAAAAAElFTkSuQmCC', 'base64') },
       },
+    });
+    expect(res.status()).toBe(201);
+    const image = await res.json();
+    try {
+      expect(image.contentType).toBe('image/webp');
+      const data = await apiCtx.get(`/api/ideas/${testIdeaId}/images/${image.id}/data`, {
+        headers: { 'Authorization': ADMIN_HEADERS['Authorization'] },
+      });
+      expect(data.ok()).toBeTruthy();
+      expect(data.headers()['content-type']).toContain('image/webp');
+      expect((await data.body()).subarray(8, 12).toString()).toBe('WEBP');
+    } finally {
+      await apiCtx.delete(`/api/ideas/${testIdeaId}/images/${image.id}`, {
+        headers: { 'Authorization': ADMIN_HEADERS['Authorization'] },
+      });
+    }
+  });
+
+  test('invalid image data is rejected (API)', async ({ request: apiCtx }) => {
+    const res = await apiCtx.post(`/api/ideas/${testIdeaId}/images`, {
+      headers: { 'Authorization': ADMIN_HEADERS['Authorization'] },
+      multipart: { file: { name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('not an image') } },
     });
     expect(res.status()).toBe(400);
   });
-
   test('clicking an image thumbnail opens the lightbox', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator(`.icard[data-id="${testIdeaId}"]`).click();
+    await page.locator(`.ideas-cards .icard[data-id="${testIdeaId}"]`).click();
     await expect(page.locator('#idp-images-section')).toBeVisible({ timeout: 5000 });
 
     await page.locator('#idp-image-upload-input').setInputFiles({
@@ -1351,7 +1390,7 @@ test.describe('AL-D5-001 / AL-D5-002 — Bilder hochladen und löschen', () => {
 
   test('pressing Escape closes the lightbox', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator(`.icard[data-id="${testIdeaId}"]`).click();
+    await page.locator(`.ideas-cards .icard[data-id="${testIdeaId}"]`).click();
     await expect(page.locator('#idp-images-section')).toBeVisible({ timeout: 5000 });
 
     await page.locator('#idp-image-upload-input').setInputFiles({
@@ -1436,7 +1475,7 @@ test.describe('AL-D5-003 — Bilder beim Erstellen hochladen', () => {
     const idea = await createTestIdea(apiCtx, WORLD_ID, { title: 'Edit-Modal-Kein-Bild' });
     try {
       await goToIdeasPage(page);
-      await page.locator('.icard').filter({ hasText: 'Edit-Modal-Kein-Bild' }).click();
+      await page.locator('.ideas-cards .icard').filter({ hasText: 'Edit-Modal-Kein-Bild' }).click();
       await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
       await page.locator('#idp-inner button:has-text("Bearbeiten")').click();
       await expect(page.locator('#ideas-modal-bg')).toBeVisible({ timeout: 3000 });
@@ -1464,7 +1503,7 @@ test.describe('AL-D5-003 — Bilder beim Erstellen hochladen', () => {
     await expect(page.locator('#ideas-modal-bg')).toBeHidden({ timeout: 5000 });
 
     // Open the newly created card
-    await page.locator('.icard').filter({ hasText: createdIdeaTitle }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: createdIdeaTitle }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
     await expect(page.locator('#idp-images-gallery .idp-image-thumb')).toHaveCount(1, { timeout: 8000 });
   });
@@ -1505,7 +1544,7 @@ test.describe('AL-D5-004 — Mini-Bildvorschau auf der Ideenkarte', () => {
     await page.locator('#ideas-modal-bg .btn-primary').click();
     await expect(page.locator('#ideas-modal-bg')).toBeHidden({ timeout: 5000 });
 
-    const card = page.locator('.icard').filter({ hasText: cardIdeaTitle });
+    const card = page.locator('.ideas-cards .icard').filter({ hasText: cardIdeaTitle });
     await expect(card.locator('.icard-thumb')).toBeVisible({ timeout: 8000 });
   });
 
@@ -1513,7 +1552,7 @@ test.describe('AL-D5-004 — Mini-Bildvorschau auf der Ideenkarte', () => {
     const idea = await createTestIdea(apiCtx, WORLD_ID, { title: cardIdeaTitle });
 
     await goToIdeasPage(page);
-    await page.locator(`.icard[data-id="${idea.id}"]`).click();
+    await page.locator(`.ideas-cards .icard[data-id="${idea.id}"]`).click();
     await expect(page.locator('#idp-images-section')).toBeVisible({ timeout: 5000 });
 
     await page.locator('#idp-image-upload-input').setInputFiles({
@@ -1523,7 +1562,7 @@ test.describe('AL-D5-004 — Mini-Bildvorschau auf der Ideenkarte', () => {
     });
     await expect(page.locator('#idp-images-gallery .idp-image-thumb')).toHaveCount(1, { timeout: 5000 });
 
-    await expect(page.locator(`.icard[data-id="${idea.id}"] .icard-thumb`)).toBeVisible({ timeout: 5000 });
+    await expect(page.locator(`.ideas-cards .icard[data-id="${idea.id}"] .icard-thumb`)).toBeVisible({ timeout: 5000 });
   });
 
 });
@@ -1544,7 +1583,7 @@ test.describe('AL-D — Detail panel closes on navigation away from ideas', () =
 
   test('detail panel closes when switching to a world', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Panel-Nav-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Panel-Nav-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
 
     await page.getByRole('button', { name: /Pardur/i }).first().click();
@@ -1553,7 +1592,7 @@ test.describe('AL-D — Detail panel closes on navigation away from ideas', () =
 
   test('detail panel closes when navigating to Marktplatz', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Panel-Nav-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Panel-Nav-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
 
     await page.locator('#nav-items').click();
@@ -1562,7 +1601,7 @@ test.describe('AL-D — Detail panel closes on navigation away from ideas', () =
 
   test('detail panel closes on logout', async ({ page }) => {
     await goToIdeasPage(page);
-    await page.locator('.icard').filter({ hasText: 'Panel-Nav-Idee' }).click();
+    await page.locator('.ideas-cards .icard').filter({ hasText: 'Panel-Nav-Idee' }).click();
     await expect(page.locator('#ideas-detail-panel')).toHaveClass(/open/, { timeout: 3000 });
 
     await page.locator('#btn-logout').click();

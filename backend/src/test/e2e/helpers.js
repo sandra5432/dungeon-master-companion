@@ -123,12 +123,12 @@ async function goToIdeasPageAsUser(page) {
  * @param {object} data  Partial CreateIdeaRequest
  * @returns {Promise<object>}
  */
-async function createTestIdea(apiCtx, worldId, data = {}) {
-  const res = await apiCtx.post(`/api/worlds/${worldId}/ideas`, {
+async function createTestIdea(apiCtx, _worldId, data = {}) {
+  const res = await apiCtx.post(`/api/ideas`, {
     headers: ADMIN_HEADERS,
     data: { title: 'Test-Idee', tags: [], ...data },
   });
-  if (!res.ok()) throw new Error(`createTestIdea failed: ${res.status()}`);
+  if (!res.ok()) throw new Error(`createTestIdea failed: ${res.status()} ${await res.text()}`);
   return res.json();
 }
 
@@ -138,8 +138,9 @@ async function createTestIdea(apiCtx, worldId, data = {}) {
  * @param {number} worldId
  * @param {number} ideaId
  */
-async function deleteTestIdea(apiCtx, worldId, ideaId) {
-  await apiCtx.delete(`/api/worlds/${worldId}/ideas/${ideaId}`, { headers: ADMIN_HEADERS });
+async function deleteTestIdea(apiCtx, _worldId, ideaId) {
+  const res = await apiCtx.delete(`/api/ideas/${ideaId}`, { headers: ADMIN_HEADERS });
+  if (!res.ok() && res.status() !== 404) throw new Error(`deleteTestIdea failed: ${res.status()} ${await res.text()}`);
 }
 
 module.exports = {

@@ -86,7 +86,9 @@ test.describe('AL-B1-004 — Ereignis erstellen', () => {
     await page.locator('.rope-gap').first().click();
     await expect(page.locator('#modal')).toBeVisible({ timeout: 3000 });
     await expect(page.locator('#f-ti')).toBeVisible();
-    await page.locator('#modal .m-close').click();
+    await expect(page.locator('#modal .m-close')).toBeHidden();
+    await page.locator('#m-cancel').click();
+    await expect(page.locator('#modal')).toBeHidden();
   });
 
   test('guest can create a new event and it appears on timeline', async ({ page }) => {
@@ -104,10 +106,20 @@ test.describe('AL-B1-004 — Ereignis erstellen', () => {
     await page.locator('.rope-gap').first().click();
     await expect(page.locator('#modal')).toBeVisible({ timeout: 3000 });
     await page.locator('#f-ti').fill('');
-    await page.locator('#m-save').click();
+    const [validationMessage] = await Promise.all([
+      page.waitForEvent('dialog').then(async dialog => {
+        const message = dialog.message();
+        await dialog.dismiss();
+        return message;
+      }),
+      page.locator('#m-save').click(),
+    ]);
+    expect(validationMessage).toBe('Titel ist Pflicht');
     // Modal stays open on validation error
     await expect(page.locator('#modal')).toBeVisible();
-    await page.locator('#modal .m-close').click();
+    await expect(page.locator('#modal .m-close')).toBeHidden();
+    await page.locator('#m-cancel').click();
+    await expect(page.locator('#modal')).toBeHidden();
   });
 
 });
@@ -145,7 +157,9 @@ test.describe('AL-B1-005/006 — Ereignis bearbeiten und löschen', () => {
     await page.locator('#dp-edit').click();
     await expect(page.locator('#modal')).toBeVisible({ timeout: 3000 });
     await expect(page.locator('#f-ti')).toHaveValue(editTitle);
-    await page.locator('#modal .m-close').click();
+    await expect(page.locator('#modal .m-close')).toBeHidden();
+    await page.locator('#m-cancel').click();
+    await expect(page.locator('#modal')).toBeHidden();
   });
 
   test('admin can update event title', async ({ page }) => {

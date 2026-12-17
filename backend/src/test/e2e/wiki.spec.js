@@ -297,28 +297,61 @@ test.describe('AL-B2-010 — Wiki-Eintrag löschen', () => {
 
 // ── AL-B2-011: Bild-Upload Validierung ───────────────────────────────────────
 
-test.describe('AL-B2-011 — Bild-Upload: Nur WebP akzeptiert', () => {
+test.describe('AL-B2-011 - Bild-Upload: automatische WebP-Konvertierung', () => {
+  let createdTitle;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAADElEQVR4XmNgIB0AAAA0AAGPmztyAAAAAElFTkSuQmCC', 'base64');
 
-  test('non-WebP file upload shows an error message', async ({ page }) => {
+  test.afterEach(async ({ request: apiCtx }) => {
+    if (!createdTitle) return;
+    const res = await apiCtx.get('/api/wiki/titles', { headers: ADMIN_HEADERS });
+    if (res.ok()) {
+      const entry = (await res.json()).find(e => e.title === createdTitle);
+      if (entry) await apiCtx.delete(`/api/wiki/${entry.id}`, { headers: ADMIN_HEADERS });
+    }
+    createdTitle = null;
+  });
+
+  test('valid PNG is accepted and stored as WebP', async ({ page, request: apiCtx }) => {
     await page.goto('/');
     await loginAsAdmin(page);
     await goToPardurWiki(page);
     await page.locator('.wiki-new-btn').click();
-    await expect(page.locator('#wiki-editor-panel')).toBeVisible({ timeout: 3000 });
-
-    // Upload a fake PNG file (invalid type)
-    const fileInput = page.locator('#wiki-img-input');
-    await fileInput.setInputFiles({
-      name: 'test.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from('fake-png-data'),
-    });
-
-    await expect(page.locator('#wiki-editor-error')).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('#wiki-editor-error')).toContainText('WebP');
-    await page.locator('#wiki-editor-panel .wiki-panel-close').click();
+    createdTitle = `WebPConversion-${Date.now()}`;
+    await page.locator('#wiki-ed-title').fill(createdTitle);
+    await page.locator('#wiki-ed-type').selectOption('TERM');
+    await page.locator('#wiki-img-input').setInputFiles({ name: 'valid.png', mimeType: 'image/png', buffer: png });
+    await page.locator('#wiki-editor-panel button:has-text("Speichern")').click();
+    await expect(page.locator('#wiki-editor-panel')).toBeHidden({ timeout: 5000 });
+    const titles = await (await apiCtx.get('/api/wiki/titles', { headers: ADMIN_HEADERS })).json();
+    const entry = titles.find(e => e.title === createdTitle);
+    expect(entry).toBeTruthy();
+    const detail = await (await apiCtx.get(`/api/wiki/${entry.id}`, { headers: ADMIN_HEADERS })).json();
+    expect(detail.images).toHaveLength(1);
+    const image = await apiCtx.get(`/api/wiki/images/${detail.images[0].id}`, { headers: ADMIN_HEADERS });
+    expect(image.ok()).toBeTruthy();
+    expect(image.headers()['content-type']).toContain('image/webp');
+    expect((await image.body()).subarray(8,12).toString()).toBe('WEBP');
   });
 
+  test('unconvertible image is rejected and visibly reported', async ({ page, request: apiCtx }) => {
+    await page.goto('/');
+    await loginAsAdmin(page);
+    await goToPardurWiki(page);
+    await page.locator('.wiki-new-btn').click();
+    createdTitle = `InvalidImage-${Date.now()}`;
+    await page.locator('#wiki-ed-title').fill(createdTitle);
+    await page.locator('#wiki-ed-type').selectOption('TERM');
+    await page.locator('#wiki-img-input').setInputFiles({ name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('fake-png-data') });
+    await page.locator('#wiki-editor-panel button:has-text("Speichern")').click();
+    await expect(page.locator('#wiki-editor-error')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('#wiki-editor-error')).toContainText('Bild nicht übernommen');
+    const titles = await (await apiCtx.get('/api/wiki/titles', { headers: ADMIN_HEADERS })).json();
+    const entry = titles.find(e => e.title === createdTitle);
+    expect(entry).toBeTruthy();
+    const detail = await (await apiCtx.get(`/api/wiki/${entry.id}`, { headers: ADMIN_HEADERS })).json();
+    expect(detail.images).toHaveLength(0);
+    await page.locator('#wiki-editor-panel .wiki-panel-close').click();
+  });
 });
 
 // ── AL-B2-013: Markdown-Editor Toolbar ───────────────────────────────────────
@@ -573,9 +606,9 @@ test.describe('AL-B2-015 — Spoiler-Zugriff verwalten', () => {
     expect(res.ok()).toBeTruthy();
   });
 
-  test('unauthenticated request to add spoiler reader returns 401 or 403', async ({ playwright }) => {
+  test('unauthenticated request to add spoiler reader returns 401 or 403', async ({ playwright, baseURL }) => {
     // The shared apiCtx carries an admin session cookie from beforeEach — use a fresh context instead
-    const freshCtx = await playwright.request.newContext({ baseURL: 'http://localhost:8080' });
+    const freshCtx = await playwright.request.newContext({ baseURL });
     const res = await freshCtx.post(`/api/wiki/${entryId}/spoiler-readers/${userId}`);
     await freshCtx.dispose();
     expect([401, 403]).toContain(res.status());

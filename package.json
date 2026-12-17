@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test:e2e":  "playwright test",
+    "test:e2e:resume": "node scripts/playwright-resume.cjs",
     "test:unit": "node backend/src/test/js/worldSort.test.js"
   },
   "repository": {

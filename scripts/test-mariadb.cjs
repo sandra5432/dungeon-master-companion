@@ -38,22 +38,29 @@ async function ready(proc,file,pattern) {
   }
   throw Error('Startup failed, see '+file);
 }
-function prepareV30() {
+function prepare(db, version) {
   // Only Flyway can run against V30. The current OAuth client requires V31.
-  execFileSync('jar',['xf',jar,'BOOT-INF/lib','BOOT-INF/classes/db/migration'],opts);
+  if (!fs.existsSync(path.join(cwd,'BOOT-INF'))) execFileSync('jar',['xf',jar,'BOOT-INF/lib','BOOT-INF/classes/db/migration'],opts);
   fs.writeFileSync(path.join(cwd,'Prepare.java'), `
     import org.flywaydb.core.Flyway;
     class Prepare {
-      public static void main(String[] args) {
-        Flyway.configure().dataSource("jdbc:mysql://127.0.0.1:${port}/upgrade_lab?useSSL=false&serverTimezone=UTC",
-            "root", System.getenv("MYSQL_PWD")).target("30").load().migrate();
+      public static void main(String[] args) throws Exception {
+        var flyway = Flyway.configure().dataSource("jdbc:mysql://127.0.0.1:${port}/${db}?useSSL=false&serverTimezone=UTC",
+            "root", System.getenv("MYSQL_PWD")).target("${version}").load();
+        try (var connection = flyway.getConfiguration().getDataSource().getConnection();
+             var statement = connection.createStatement();
+             var row = statement.executeQuery("SELECT @@SESSION.sql_mode, @@explicit_defaults_for_timestamp")) {
+          if (!row.next() || !"STRICT_TRANS_TABLES,${mode}".equals(row.getString(1)) || row.getInt(2) != 0)
+            throw new IllegalStateException("Unexpected lab JDBC session settings");
+        }
+        flyway.migrate();
       }
     }`);
   execFileSync('java',['-cp','BOOT-INF/classes;BOOT-INF/lib/*','Prepare.java'],opts);
-  assert.equal(query('SELECT COUNT(*) FROM flyway_schema_history WHERE success=1','upgrade_lab'),'30');
+  assert.equal(query('SELECT COUNT(*) FROM flyway_schema_history WHERE success=1',db),String(version));
 }
 async function app(db) {
-  const log = path.join(cwd,db+'-v31.log');
+  const log = path.join(cwd,db+'-v32.log');
   const appPort=port+1100;
   const proc=launch('java',['-jar',jar,'--spring.profiles.active=prod',
     '--server.address=127.0.0.1','--server.port='+appPort,
@@ -68,8 +75,16 @@ async function app(db) {
     assert.equal(res.status,200);
     assert.ok((await res.json()).loggedIn);
     console.log(db,'startup + login OK');
+    const columns = query(`SELECT c.is_nullable,r.delete_rule FROM information_schema.columns c
+      JOIN information_schema.key_column_usage k USING(table_schema,table_name,column_name)
+      JOIN information_schema.referential_constraints r ON r.constraint_schema=k.table_schema
+        AND r.constraint_name=k.constraint_name
+      WHERE c.table_schema=DATABASE() AND k.referenced_table_name='users'
+      AND (c.table_name,c.column_name) IN (('wiki_entries','created_by_user_id'),('map_poi','created_by'))
+      ORDER BY c.table_name`,db);
+    assert.equal(columns.replaceAll('\r',''),'YES\tCASCADE\nYES\tRESTRICT');
     const history=query("SELECT GROUP_CONCAT(version ORDER BY installed_rank) FROM flyway_schema_history WHERE success=1",db);
-    assert.equal(history,Array.from({length:31},(_,i)=>i+1).join(','));
+    assert.equal(history,Array.from({length:32},(_,i)=>i+1).join(','));
     {
       const count=query('SELECT COUNT(*) FROM wiki_entries',db);
       assert.ok(+count>0);
@@ -108,24 +123,31 @@ async function main(){
     console.log(values);
     assert.equal(values,['10.5.8-MariaDB',mode,mode,'0','utf8','utf8_general_ci',port].join('\t'));
     verified=true;
-    query('CREATE DATABASE fresh; CREATE DATABASE upgrade_lab; CREATE DATABASE restored;');
+    query('CREATE DATABASE fresh; CREATE DATABASE upgrade_lab; CREATE DATABASE restored; CREATE DATABASE deployed; CREATE DATABASE restored31;');
+    if (process.argv.includes('--suite')) {
+      await require('./mariadb-suite.cjs')({cwd, root, port, pw, query, prepare, launch, ready, jar});
+      return;
+    }
     let failures=0;
-    for(const db of ['fresh','upgrade_lab']) {
+    for(const db of ['fresh','upgrade_lab','deployed']) {
       try {
         if(db==='fresh'){await app(db);continue;}
-        prepareV30();
+        const version=db==='deployed'?31:30;
+        const restore=version===31?'restored31':'restored';
+        prepare(db,version);
+        query("INSERT INTO poi_type(name,icon) VALUES ('Fixture','test'); INSERT INTO map_poi(world_id,poi_type_id,x_pct,y_pct,label,created_by) SELECT world_id,LAST_INSERT_ID(),12,34,'Fixture',created_by_user_id FROM wiki_entries LIMIT 1",db);
         query("INSERT INTO wiki_entries(title,world_id,type,body,created_by_user_id,parent_id) SELECT 'Fixture',world_id,type,'Body',created_by_user_id,id FROM wiki_entries ORDER BY id LIMIT 1; INSERT INTO wiki_images(entry_id,data) VALUES(LAST_INSERT_ID(),0x00FFAA)",db);
-        const snapshot='SELECT id,title,world_id,type,SHA2(body,256),created_by_user_id,parent_id FROM wiki_entries ORDER BY id; SELECT entry_id,HEX(data) FROM wiki_images ORDER BY id; SELECT id,username,role FROM users ORDER BY id;';
+        const snapshot='SELECT id,title,world_id,type,SHA2(body,256),created_by_user_id,parent_id FROM wiki_entries ORDER BY id; SELECT entry_id,HEX(data) FROM wiki_images ORDER BY id; SELECT id,username,role FROM users ORDER BY id; SELECT * FROM map_poi ORDER BY id; SELECT version,checksum FROM flyway_schema_history WHERE installed_rank <= '+version+' ORDER BY installed_rank;';
         const before=query(snapshot,db);
         assert.ok(before.includes('Fixture') && before.includes('00FFAA'));
         const dump=execFileSync(bin('mysqldump'),[...args,'--single-transaction','--hex-blob',db],opts);
         await app(db);
         assert.equal(query(snapshot,db),before);
-        query(dump,'restored');
-        assert.equal(query(snapshot,'restored'),before);
-        assert.equal(query('SELECT MAX(installed_rank) FROM flyway_schema_history','restored'),'30');
-        console.log('V30 restore + data comparison OK');
-        await app('restored');
+        query(dump,restore);
+        assert.equal(query(snapshot,restore),before);
+        assert.equal(query('SELECT MAX(installed_rank) FROM flyway_schema_history',restore),String(version));
+        console.log('V'+version+' restore + data comparison OK');
+        await app(restore);
       } catch(e) {console.error(db,e.message.replaceAll(pw,'[redacted]').slice(0,400));failures++;}
     }
     assert.equal(failures,0);

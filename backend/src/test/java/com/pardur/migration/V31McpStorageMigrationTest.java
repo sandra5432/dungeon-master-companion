@@ -1,7 +1,6 @@
 package com.pardur.migration;
 
 import org.junit.jupiter.api.Test;
-import java.sql.DriverManager;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class V31McpStorageMigrationTest {
     @Test
     void createsSeparateOAuthTablesWithoutChangingUsers() throws Exception {
-        try (var c = DriverManager.getConnection("jdbc:h2:mem:mcpStorage;MODE=MySQL", "sa", "");
+        try (var c = MigrationDatabase.open("v31", "jdbc:h2:mem:mcpStorage;MODE=MySQL");
              var s = c.createStatement()) {
             s.execute("CREATE TABLE users (id INT PRIMARY KEY)");
             s.execute("INSERT INTO users VALUES (42)");

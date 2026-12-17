@@ -1,7 +1,6 @@
 package com.pardur.migration;
 
 import org.junit.jupiter.api.Test;
-import java.sql.DriverManager;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class V29McpMigrationTest {
     @Test
     void existingAndNewUsersDefaultToOff() throws Exception {
-        try (var conn = DriverManager.getConnection("jdbc:h2:mem:mcpMigration;MODE=MySQL", "sa", "");
+        try (var conn = MigrationDatabase.open("v29", "jdbc:h2:mem:mcpMigration;MODE=MySQL");
              var st = conn.createStatement()) {
             st.execute("CREATE TABLE users (id INT PRIMARY KEY, username VARCHAR(50))");
             st.execute("INSERT INTO users VALUES (1, 'existing')");

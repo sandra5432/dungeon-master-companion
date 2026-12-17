@@ -1,7 +1,6 @@
 package com.pardur.migration;
 
 import org.junit.jupiter.api.Test;
-import java.sql.DriverManager;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class V30McpMigrationTest {
     @Test
     void existingAndNewUsersStartAtVersionZero() throws Exception {
-        try (var connection = DriverManager.getConnection("jdbc:h2:mem:mcpVersion;MODE=MySQL", "sa", "");
+        try (var connection = MigrationDatabase.open("v30", "jdbc:h2:mem:mcpVersion;MODE=MySQL");
              var statement = connection.createStatement()) {
             statement.execute("CREATE TABLE users (id INT PRIMARY KEY)");
             statement.execute("INSERT INTO users VALUES (1)");

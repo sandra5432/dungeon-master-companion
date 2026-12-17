@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Exercises idea test-data cleanup against the actual H2 schema and REST API. */
 @SpringBootTest(properties = {"app.discord.webhook-url=",
-        "spring.datasource.url=jdbc:h2:mem:pardur-idea-cleanup;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"})
+        "spring.datasource.url=${PARDUR_LAB_CLEANUP:jdbc:h2:mem:pardur-idea-cleanup;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}"})
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
 class IdeaDataCleanupIntegrationTest {

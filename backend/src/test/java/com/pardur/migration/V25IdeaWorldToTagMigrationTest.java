@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Validates the world-name-to-tag backfill SQL from V25__ideas_remove_world_id.sql
- * using an in-memory H2 database with a minimal schema matching the pre-migration state.
+ * using an isolated database with a minimal schema matching the pre-migration state.
  */
 class V25IdeaWorldToTagMigrationTest {
 
@@ -20,7 +20,7 @@ class V25IdeaWorldToTagMigrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        conn = DriverManager.getConnection("jdbc:h2:mem:migtest_v25;DB_CLOSE_DELAY=-1", "sa", "");
+        conn = MigrationDatabase.open("v25", "jdbc:h2:mem:migtest_v25;DB_CLOSE_DELAY=-1");
         try (Statement st = conn.createStatement()) {
             st.execute("CREATE TABLE worlds (id INT PRIMARY KEY, name VARCHAR(100) NOT NULL)");
             st.execute("""

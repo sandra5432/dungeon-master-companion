@@ -25,7 +25,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:pardur-image-uploads;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE")
+@SpringBootTest(properties = "spring.datasource.url=${PARDUR_LAB_UPLOAD:jdbc:h2:mem:pardur-image-uploads;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}")
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
 class ImageUploadIntegrationTest {

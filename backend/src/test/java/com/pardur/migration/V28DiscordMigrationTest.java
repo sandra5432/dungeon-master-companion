@@ -1,7 +1,6 @@
 package com.pardur.migration;
 
 import org.junit.jupiter.api.Test;
-import java.sql.DriverManager;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class V28DiscordMigrationTest {
     @Test
     void existingAndNewWorldsDefaultToOff() throws Exception {
-        try (var conn = DriverManager.getConnection("jdbc:h2:mem:discordMigration;MODE=MySQL", "sa", "");
+        try (var conn = MigrationDatabase.open("v28", "jdbc:h2:mem:discordMigration;MODE=MySQL");
              var st = conn.createStatement()) {
             st.execute("CREATE TABLE worlds (id INT PRIMARY KEY, name VARCHAR(100))");
             st.execute("INSERT INTO worlds VALUES (1, 'Pardur')");

@@ -451,7 +451,7 @@ function renderIdeaDetail(idea) {
       <div id="idp-images-gallery" class="idp-images-gallery"></div>
       ${canEdit ? `
         <label id="idp-image-upload-btn" class="idp-img-add-btn" for="idp-image-upload-input">+ Bild anhängen</label>
-        <input type="file" id="idp-image-upload-input" accept="image/webp" style="display:none"
+        <input type="file" id="idp-image-upload-input" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff" style="display:none"
                onchange="uploadIdeaImage(${idea.id})">
       ` : ''}
     </div>
@@ -861,7 +861,7 @@ function ideasAddPendingImages() {
   const input = document.getElementById('idea-f-images');
   if (!input || !input.files) return;
   for (const file of input.files) {
-    if (file.type !== 'image/webp') { alert(`„${file.name}" ist kein WebP-Bild und wird übersprungen.`); continue; }
+    if (file.type && !file.type.startsWith('image/')) { alert(`„${file.name}" ist keine Bilddatei und wird übersprungen.`); continue; }
     if (file.size > 5 * 1024 * 1024) { alert(`„${file.name}" ist größer als 5 MB und wird übersprungen.`); continue; }
     ideaPendingImages.push(file);
   }
@@ -936,6 +936,7 @@ async function saveIdeaModal() {
       const filesToUpload = ideaPendingImages.slice();
       closeIdeaModal();
       renderIdeasBoard();
+      const rejectedImages = [];
       for (const file of filesToUpload) {
         const fd = new FormData();
         fd.append('file', file);
@@ -943,9 +944,12 @@ async function saveIdeaModal() {
           const res = await fetch(`/api/ideas/${updated.id}/images`, {
             method: 'POST', body: fd, credentials: 'same-origin',
           });
-          if (!res.ok) console.warn('[saveIdeaModal] image upload failed:', res.status);
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            rejectedImages.push(`"${file.name}": ${err.error || 'Upload fehlgeschlagen'}`);
+          }
         } catch (imgErr) {
-          console.warn('[saveIdeaModal] image upload error:', imgErr);
+          rejectedImages.push(`"${file.name}": ${imgErr.message || 'Upload fehlgeschlagen'}`);
         }
       }
       if (filesToUpload.length > 0) {
@@ -956,6 +960,7 @@ async function saveIdeaModal() {
         } catch (_) {}
       }
       openIdeaDetail(updated.id);
+      if (rejectedImages.length) alert("Idee gespeichert. Bild nicht übernommen:\n" + rejectedImages.join("\n"));
     }
     console.debug('[saveIdeaModal] ← done', updated.id);
   } catch (e) {

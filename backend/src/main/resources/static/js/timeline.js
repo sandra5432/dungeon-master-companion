@@ -64,8 +64,23 @@ function _lightboxKeyHandler(e) {
   if (e.key === 'Escape') closeImageLightbox();
 }
 
-// Renders plain text with [label](url) markdown links → clickable <a> tags.
-// Only http/https URLs are allowed; other [text](url) patterns are left as escaped text.
+function renderEventEmphasis(text) {
+  const emphasis = /\\([*#\\])|\*\*\*(?=\S)([^\r\n]+?)(?<=\S)\*\*\*|\*\*(?=\S)([^\r\n]+?)(?<=\S)\*\*|\*(?!\*)(?=\S)([^*\r\n]+?)(?<=\S)\*(?!\*)/g;
+  let html = '';
+  let start = 0;
+  for (const match of text.matchAll(emphasis)) {
+    const [token, literal, both, bold, italic] = match;
+    html += escHtml(text.slice(start, match.index));
+    if (literal !== undefined) html += escHtml(literal);
+    else if (both !== undefined) html += '<strong><em>' + escHtml(both) + '</em></strong>';
+    else if (bold !== undefined) html += '<strong>' + renderEventEmphasis(bold) + '</strong>';
+    else html += '<em>' + escHtml(italic) + '</em>';
+    start = match.index + token.length;
+  }
+  return html + escHtml(text.slice(start));
+}
+
+// Only http/https URLs become clickable links.
 function renderDesc(text) {
   const str = String(text || '');
   const linkRe = /\[([^\]]*)\]\((https?:\/\/[^)]+)\)/gi;
@@ -73,12 +88,66 @@ function renderDesc(text) {
   let lastIndex = 0;
   let match;
   while ((match = linkRe.exec(str)) !== null) {
-    result += escHtml(str.slice(lastIndex, match.index));
-    result += '<a href="' + escHtml(match[2].trim()) + '" target="_blank" rel="noopener noreferrer" class="desc-link">' + escHtml(match[1]) + '</a>';
+    result += renderEventEmphasis(str.slice(lastIndex, match.index));
+    result += '<a href="' + escHtml(match[2].trim()) + '" target="_blank" rel="noopener noreferrer" class="desc-link">' + renderEventEmphasis(match[1]) + '</a>';
     lastIndex = match.index + match[0].length;
   }
-  result += escHtml(str.slice(lastIndex));
+  result += renderEventEmphasis(str.slice(lastIndex));
   return result;
+}
+
+function renderEventDescription(text, formatText) {
+  const blocks = /^(?:(#{1,6})[ \t]+(\S[^\r\n]*)(?:\r?\n|$)|(?:[ \t]*[-*•][ \t]+\S[^\r\n]*(?:\r?\n|$))+)/gm;
+  let html = '';
+  let start = 0;
+  for (const match of text.matchAll(blocks)) {
+    html += formatText(text.slice(start, match.index));
+    if (match[1]) {
+      const tag = 'h' + match[1].length;
+      html += '<' + tag + ' class="event-desc-heading">' + formatText(match[2]) + '</' + tag + '>';
+    } else {
+      const items = match[0].trimEnd().split(/\r?\n/)
+        .map(line => formatText(line.replace(/^[ \t]*[-*•][ \t]+/, '')));
+      html += '<ul class="event-desc-list">' + items.map(item => '<li>' + item + '</li>').join('') + '</ul>';
+    }
+    start = match.index + match[0].length;
+  }
+  return html + formatText(text.slice(start));
+}
+
+function renderEventPreview(description) {
+  return description ? '<div class="ev-desc-preview">' + renderEventDescription(description, renderEventEmphasis) + '</div>' : '';
+}
+
+function formatTimelineDescription(action) {
+  const field = document.getElementById('f-desc');
+  const text = field.value;
+  const start = field.selectionStart;
+  const end = field.selectionEnd;
+  if (action === 'bold' || action === 'italic') {
+    const marker = action === 'bold' ? '**' : '*';
+    const selected = text.slice(start, end);
+    const replacement = (selected || 'Text').replace(/^(\s*)(\S.*?)(\s*)$/gm,
+      (_, before, content, after) => before + marker + content + marker + after);
+    field.setRangeText(replacement, start, end, 'end');
+    if (!selected) field.setSelectionRange(start + marker.length, start + marker.length + 4);
+  } else {
+    const lineStart = start === 0 ? 0 : text.lastIndexOf('\n', start - 1) + 1;
+    const lastSelected = end > start && text[end - 1] === '\n' ? end - 1 : end;
+    const nextBreak = text.indexOf('\n', lastSelected);
+    const lineEnd = nextBreak === -1 ? text.length : nextBreak;
+    const lines = text.slice(lineStart, lineEnd);
+    const isHeading = action === 'heading';
+    const prefix = isHeading ? '# ' : '- ';
+    const placeholder = isHeading ? 'Überschrift' : 'Stichpunkt';
+    const existing = isHeading ? /^\s*#{1,6}[ \t]+/ : /^\s*[-*•][ \t]+/;
+    const replacement = lines.trim()
+      ? lines.split('\n').map(line => line.trim() ? prefix + line.replace(existing, '').trimStart() : line).join('\n')
+      : prefix + placeholder;
+    field.setRangeText(replacement, lineStart, lineEnd, 'end');
+    if (!lines.trim()) field.setSelectionRange(lineStart + prefix.length, lineStart + replacement.length);
+  }
+  field.focus();
 }
 
 function groupEvents(events) {
@@ -211,7 +280,7 @@ function renderEpochList() {
   if (state.epochs.length === 0) {
     el.textContent = '';
     const empty = document.createElement('div');
-    empty.style.cssText = 'font-size:0.7rem;color:var(--t3);font-style:italic';
+    empty.className = 'ep-list-empty';
     empty.textContent = 'Keine Epochen';
     el.appendChild(empty);
     return;
@@ -497,7 +566,7 @@ function renderTimeline() {
         <div class="event-card${isAct ? ' active' : ''}" style="animation-delay:${gi * .05}s" ${dragAttrs} onclick="onTLCardClick(event,${ev.id})">
           <div class="ev-title">${dateBadge}${escHtml(ev.title)}</div>
           <div class="ev-tags">${(ev.tags || []).map(t => '<span class="ev-tag">' + escHtml(t) + '</span>').join('')}</div>
-          ${ev.description ? '<div class="ev-desc-preview">' + escHtml(ev.description) + '</div>' : ''}
+          ${renderEventPreview(ev.description)}
         </div>
       </div>`;
     } else {
@@ -513,7 +582,7 @@ function renderTimeline() {
           <div class="group-ev-content">
             <div class="group-ev-title">${escHtml(ev.title)}</div>
             <div class="ev-tags">${(ev.tags || []).map(t => '<span class="ev-tag">' + escHtml(t) + '</span>').join('')}</div>
-            ${ev.description ? '<div class="ev-desc-preview">' + escHtml(ev.description) + '</div>' : ''}
+            ${renderEventPreview(ev.description)}
           </div>
         </div>`;
       }).join('');
@@ -752,7 +821,7 @@ function renderTimelineMobileList() {
       <div class="mob-tl-card-body">
         <div class="ev-title">${dateBadge}${escHtml(ev.title)}</div>
         <div class="ev-tags">${(ev.tags || []).map(t => '<span class="ev-tag">' + escHtml(t) + '</span>').join('')}</div>
-        ${ev.description ? '<div class="ev-desc-preview">' + escHtml(ev.description) + '</div>' : ''}
+        ${renderEventPreview(ev.description)}
       </div>
     </div>`;
   }).join('');
@@ -1040,7 +1109,7 @@ function populateDetail(id, source) {
   document.getElementById('dp-date').textContent  = dateLbl;
   const descEl = document.getElementById('dp-desc');
   if (ev.description && ev.description.trim()) {
-    descEl.innerHTML = linkifyWikiTitles(renderDesc(ev.description));
+    descEl.innerHTML = linkifyWikiTitles(renderEventDescription(ev.description, renderDesc));
     descEl.className = 'detail-desc';
   } else {
     descEl.textContent = 'Noch keine Beschreibung eingetragen.';
@@ -1137,6 +1206,7 @@ document.addEventListener('click', e => {
    MODAL HELPERS
 ══════════════════════════════════════ */
 function showForms(tl, it, del, drop, world, login, ep = false) {
+  document.getElementById('modal').classList.toggle('timeline-form', tl);
   document.getElementById('f-tl').style.display    = tl    ? 'grid'  : 'none';
   document.getElementById('f-it').style.display    = it    ? 'grid'  : 'none';
   document.getElementById('f-del').style.display   = del   ? 'block' : 'none';
@@ -1153,9 +1223,13 @@ function setSaveBtn(label, danger) {
   b.className   = danger ? 'btn btn-danger' : 'btn btn-primary';
 }
 
-function openModal()  { document.getElementById('modal').classList.add('open'); }
+function openModal(protectDraft = false) {
+  const modal = document.getElementById('modal');
+  modal.classList.toggle('protect-draft', protectDraft);
+  modal.classList.add('open');
+}
 function closeModal() {
-  document.getElementById('modal').classList.remove('open');
+  document.getElementById('modal').classList.remove('open', 'protect-draft');
   editId = null; editSource = null; editItemId = null; editWorldId = null;
   editEpochId = null;
   dropEventId = null; dropAfterEventId = null; undatedMode = false;
@@ -1164,7 +1238,9 @@ function closeModal() {
 }
 document.addEventListener('DOMContentLoaded', () => {
   const modalEl = document.getElementById('modal');
-  if (modalEl) modalEl.addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+  if (modalEl) modalEl.addEventListener('click', e => {
+    if (e.target === modalEl && !modalEl.classList.contains('protect-draft')) closeModal();
+  });
 });
 
 /* ══════════════════════════════════════
@@ -1181,13 +1257,13 @@ function openTLModal(afterEventId) {
   dropAfterEventId = afterEventId !== undefined ? afterEventId : null;
   document.getElementById('m-title').textContent = 'Ereignis eintragen';
   showForms(true, false, false, false, false, false);
-  setSaveBtn('Eintragen', false);
+  setSaveBtn('Speichern', false);
   ['f-ti','f-tg','f-chars'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('f-desc').value = '';
   document.getElementById('f-ty').value   = 'world';
   document.getElementById('f-da').value   = '';
   setModalWorldInfo();
-  openModal();
+  openModal(true);
 }
 
 function openAddModal() {
@@ -1218,7 +1294,7 @@ function openEditModal(id, source) {
   document.getElementById('f-chars').value = (ev.characters || []).join(', ');
   document.getElementById('f-desc').value  = ev.description || '';
   setModalWorldInfo();
-  openModal();
+  openModal(true);
 }
 
 function openEditItem(itemId) {
@@ -1310,6 +1386,8 @@ function openAddWorldModal() {
   document.getElementById('fw-chronicle').checked = true;
   document.getElementById('fw-wiki').checked      = true;
   document.getElementById('fw-map').checked       = true;
+  document.getElementById('fw-discord-create').checked = false;
+  document.getElementById('fw-discord-update').checked = false;
   document.getElementById('fw-guest-read').checked   = false;
   document.getElementById('fw-guest-edit').checked   = false;
   document.getElementById('fw-guest-delete').checked = false;
@@ -1335,6 +1413,8 @@ function openEditWorldModal(worldId, e) {
   document.getElementById('fw-chronicle').checked = w.chronicleEnabled !== false;
   document.getElementById('fw-wiki').checked      = w.wikiEnabled      !== false;
   document.getElementById('fw-map').checked       = w.mapEnabled        !== false;
+  document.getElementById('fw-discord-create').checked = w.discordWikiCreate === true;
+  document.getElementById('fw-discord-update').checked = w.discordWikiUpdate === true;
   document.getElementById('fw-guest-read').checked   = w.guestCanRead   === true;
   document.getElementById('fw-guest-edit').checked   = w.guestCanEdit   === true;
   document.getElementById('fw-guest-delete').checked = w.guestCanDelete === true;
@@ -1363,11 +1443,15 @@ function openDeleteWorldConfirm(worldId, e) {
 ══════════════════════════════════════ */
 async function saveEntry() {
   const saveBtn = document.getElementById('m-save');
+  const cancelBtn = document.getElementById('m-cancel');
+  const protectDraft = document.getElementById('modal').classList.contains('protect-draft');
   saveBtn.disabled = true;
+  if (protectDraft) cancelBtn.disabled = true;
   try {
     await _saveEntry();
   } finally {
     saveBtn.disabled = false;
+    if (protectDraft) cancelBtn.disabled = false;
   }
 }
 
@@ -1393,6 +1477,8 @@ async function _saveEntry() {
     const chronicleEnabled = document.getElementById('fw-chronicle').checked;
     const wikiEnabled      = document.getElementById('fw-wiki').checked;
     const mapEnabled       = document.getElementById('fw-map').checked;
+    const discordWikiCreate = document.getElementById('fw-discord-create').checked;
+    const discordWikiUpdate = document.getElementById('fw-discord-update').checked;
     const guestCanRead     = document.getElementById('fw-guest-read').checked;
     const guestCanEdit     = document.getElementById('fw-guest-edit').checked;
     const guestCanDelete   = document.getElementById('fw-guest-delete').checked;
@@ -1403,7 +1489,7 @@ async function _saveEntry() {
     const permissions = { guestCanRead, guestCanEdit, guestCanDelete, userCanRead, userCanEdit, userCanDelete };
     try {
       if (editWorldId != null) {
-        const updated = await api('PUT', '/worlds/' + editWorldId, { name, description: desc, sortOrder, milesPerCell: miles, chronicleEnabled, wikiEnabled, mapEnabled, ...permissions });
+        const updated = await api('PUT', '/worlds/' + editWorldId, { name, description: desc, sortOrder, milesPerCell: miles, chronicleEnabled, wikiEnabled, mapEnabled, discordWikiCreate, discordWikiUpdate, ...permissions });
         const idx = state.worlds.findIndex(w => w.id === editWorldId);
         if (idx > -1) state.worlds[idx] = updated;
         // If the current page is now disabled for the active world, navigate away
@@ -1415,7 +1501,7 @@ async function _saveEntry() {
           renderSectionTabs();
         }
       } else {
-        const created = await api('POST', '/worlds', { name, description: desc, sortOrder, milesPerCell: miles, chronicleEnabled, wikiEnabled, mapEnabled, ...permissions });
+        const created = await api('POST', '/worlds', { name, description: desc, sortOrder, milesPerCell: miles, chronicleEnabled, wikiEnabled, mapEnabled, discordWikiCreate, discordWikiUpdate, ...permissions });
         state.worlds.push(created);
         if (!state.ui.activeWorldId) await selectWorld(created.id);
       }
@@ -1555,12 +1641,13 @@ async function _saveEntry() {
   const type       = document.getElementById('f-ty').value;
   const tagsRaw    = document.getElementById('f-tg').value.trim();
   const charsRaw   = document.getElementById('f-chars').value.trim();
-  const desc       = document.getElementById('f-desc').value.trim();
+  const desc       = document.getElementById('f-desc').value;
   if (!title) { alert('Titel ist Pflicht'); return; }
   const tags       = tagsRaw  ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean)  : [];
   const characters = charsRaw ? charsRaw.split(',').map(t => t.trim()).filter(Boolean) : [];
 
   const payload = { title, type, tags, characters, description: desc, dateLabel: dateStr || null };
+  const creating = editId == null;
 
   try {
     if (editId != null) {
@@ -1602,6 +1689,7 @@ async function _saveEntry() {
         renderTimeline();
         return;
       }
+      closeModal();
     }
     // Refresh from server to get correct state
     const [events, undated] = await Promise.all([
@@ -1614,7 +1702,7 @@ async function _saveEntry() {
     try {
       state.epochs = await api('GET', `/worlds/${state.ui.activeWorldId}/epochs`);
     } catch (epErr) { console.warn('[_saveEntry] epoch reload failed', epErr); }
-    closeModal();
+    if (!creating) closeModal();
     renderTimeline();
   } catch (e) { alert('Fehler: ' + e.message); }
 }

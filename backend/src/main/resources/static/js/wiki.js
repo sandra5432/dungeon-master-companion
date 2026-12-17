@@ -167,7 +167,7 @@ function renderWikiRecentList(entries) {
             ? `<span class="wiki-hierarchy-toggle" onclick="event.stopPropagation();toggleWikiNode(${e.id})">${collapsed ? '▶' : '▼'}</span>`
             : `<span class="wiki-hierarchy-spacer"></span>`}
           <span class="wiki-list-title">${escHtml(e.title)}</span>
-          <span class="wiki-type-badge wiki-type-${e.type.toLowerCase()} wiki-type-badge--sm">${escHtml(e.type)}</span>
+          ${wikiTypeIconHtml(e.type)}
         </div>
       `;
       if (hasChildren && !collapsed) {
@@ -208,11 +208,11 @@ function renderWikiRecentList(entries) {
   }
 }
 
-function wikiListItemHtml(e, showBadge) {
+function wikiListItemHtml(e, showTypeIcon) {
   return `
     <div class="wiki-list-item" onclick="loadWikiArticle(${e.id})">
       <span class="wiki-list-title">${escHtml(e.title)}</span>
-      ${showBadge ? `<span class="wiki-type-badge wiki-type-${e.type.toLowerCase()} wiki-type-badge--sm">${escHtml(e.type)}</span>` : ''}
+      ${showTypeIcon ? wikiTypeIconHtml(e.type) : ''}
     </div>
   `;
 }
@@ -316,6 +316,29 @@ const WIKI_TYPE_LABELS = {
   RESOURCE: 'Ressource', FAUNA: 'Fauna', FLORA: 'Flora',
   FRAKTION: 'Fraktion', ENTITAET: 'Entität', OTHER: 'Sonstiges'
 };
+
+const WIKI_TYPE_ICON_PATHS = {
+  PERSON: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/>',
+  SPEZIES: '<path d="M3 3c0 9 18 9 18 18M21 3c0 9-18 9-18 18M4 5h16M7 9h10M7 15h10M4 19h16"/>',
+  LOCATION: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  TERM: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14"/>',
+  RESOURCE: '<path d="m3 9 4-5h10l4 5-9 11Zm0 0h18M10 4 8 9l4 11 4-11-2-5"/>',
+  FAUNA: '<path d="M7 19c-2-2 1-3 2-5a3.5 3.5 0 0 1 6 0c1 2 4 3 2 5-1.5 1.5-3-.5-5-.5s-3.5 2-5 .5Z"/><circle cx="5" cy="10" r="1.5"/><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="19" cy="10" r="1.5"/>',
+  FLORA: '<path d="M20 4c0 10-4 15-10 15a5 5 0 0 1-5-5c0-6 5-9 15-10ZM4 21l10-10"/>',
+  FRAKTION: '<path d="M5 21V4c4-3 8 3 14 0v11c-6 3-10-3-14 0"/>',
+  ENTITAET: '<path d="m10 3 2 5 5 2-5 2-2 5-2-5-5-2 5-2Zm8 11v7m-3.5-3.5h7"/>',
+  OTHER: '<path d="M6 3h8l4 4v14H6Zm8 0v5h4M9 12h6m-6 4h6"/>'
+};
+
+function wikiTypeIconHtml(type) {
+  const knownType = Object.hasOwn(WIKI_TYPE_ICON_PATHS, type) ? type : 'OTHER';
+  const label = WIKI_TYPE_LABELS[knownType];
+  return `<svg class="wiki-type-icon wiki-type-${knownType.toLowerCase()}" viewBox="0 0 24 24"
+               fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+               stroke-linejoin="round" role="img" aria-label="${label}">
+    <title>${label}</title>${WIKI_TYPE_ICON_PATHS[knownType]}
+  </svg>`;
+}
 
 function toggleWikiFilterPanel() {
   const panel = document.getElementById('wiki-filter-panel');
@@ -535,10 +558,9 @@ function renderWikiArticle(entry) {
       ` : ''}
       <span class="wiki-article-world">${escHtml(entry.worldName)}</span>
     </div>
-    <div class="wiki-article-body">
-      <div class="wiki-images-float">${imagesHtml}</div>
+    <div class="wiki-article-body${imagesHtml ? ' wiki-has-images' : ''}">
+      ${imagesHtml ? `<div class="wiki-images-float">${imagesHtml}</div>` : ''}
       <div class="wiki-body-text">${bodyHtml}</div>
-      <div style="clear:both"></div>
     </div>
     ${spoilerSection}
     <table class="wiki-info-table">
@@ -852,17 +874,30 @@ async function saveWikiEntry() {
       catch(e) { /* caption update failure is non-fatal */ }
     }
 
+    // The article already exists even if any separate image upload fails.
+    // Keep its ID so retrying cannot create a duplicate article.
+    state.ui.wikiEditId = saved.id;
+    const rejected = [];
+    const imageErrors = [];
     for (const pending of state.ui.wikiPendingImages) {
       const fd = new FormData();
       fd.append('file', pending.file);
+      if (pending.caption) fd.append('caption', pending.caption);
       try {
         const imgDto = await apiUpload(`/wiki/${saved.id}/images`, fd);
-        if (pending.caption) {
-          await api('PUT', `/wiki/images/${imgDto.id}`, { caption: pending.caption });
-        }
-      } catch(e) { /* image upload failures are non-fatal */ }
+        state.ui.wikiExistingImages.push(imgDto);
+      } catch (e) {
+        rejected.push(pending);
+        imageErrors.push(`"${pending.file.name}": ${e.message}`);
+      }
     }
-
+    state.ui.wikiPendingImages = rejected;
+    if (imageErrors.length) {
+      renderWikiImagePreviews();
+      await loadWikiEntries();
+      showWikiEditorError('Artikel gespeichert. Bild nicht übernommen: ' + imageErrors.join('; '));
+      return;
+    }
     closeWikiEditor();
     await loadWikiEntries();
     if (state.ui.wikiActiveWorldId) await loadWikiGraph(state.ui.wikiActiveWorldId);
@@ -880,8 +915,8 @@ function showWikiEditorError(msg) {
 
 function onWikiImageSelect(event) {
   for (const file of event.target.files) {
-    if (file.type !== 'image/webp') {
-      showWikiEditorError(`"${file.name}" ist kein WebP-Bild. Bitte nur WebP-Dateien hochladen.`);
+    if (file.type && !file.type.startsWith('image/')) {
+      showWikiEditorError(`"${file.name}" ist keine Bilddatei.`);
       event.target.value = '';
       return;
     }
@@ -941,8 +976,8 @@ function initWikiImageDrop() {
     area.classList.remove('drag-over');
     const errors = [];
     for (const file of e.dataTransfer.files) {
-      if (file.type !== 'image/webp') {
-        errors.push(`"${file.name}" ist kein WebP-Bild.`);
+      if (file.type && !file.type.startsWith('image/')) {
+        errors.push(`"${file.name}" ist keine Bilddatei.`);
         continue;
       }
       if (file.size > 10 * 1024 * 1024) {

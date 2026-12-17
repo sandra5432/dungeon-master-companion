@@ -121,7 +121,7 @@ function applyThemeFromStorage() {
   const saved = localStorage.getItem('theme') || 'dark';
   document.documentElement.dataset.theme = saved;
   const btn = document.getElementById('theme-btn');
-  if (btn) btn.textContent = saved === 'dark' ? '🌙' : '☀️';
+  if (btn) btn.textContent = saved === 'dark' ? '\u263E' : '\u2600\uFE0E';
 }
 
 function toggleTheme() {
@@ -129,7 +129,7 @@ function toggleTheme() {
   document.documentElement.dataset.theme = next;
   localStorage.setItem('theme', next);
   const btn = document.getElementById('theme-btn');
-  if (btn) btn.textContent = next === 'dark' ? '🌙' : '☀️';
+  if (btn) btn.textContent = next === 'dark' ? '\u263E' : '\u2600\uFE0E';
 }
 
 /* ══════════════════════════════════════

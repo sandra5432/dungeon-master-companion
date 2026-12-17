@@ -139,6 +139,7 @@ async function renderUsers() {
         <td>${escHtml(u.username)}</td>
         <td>${escHtml(u.role)}</td>
         <td><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${escHtml(u.colorHex)};vertical-align:middle"></span> ${escHtml(u.colorHex)}</td>
+        <td>${u.mcpEnabled ? "Aktiv" : "Aus"}</td>
         <td>
           <button class="act-btn" onclick="openEditUserModal(${u.id})">✎</button>
           <button class="act-btn del" onclick="deleteUser(${u.id})">✕</button>
@@ -152,6 +153,7 @@ async function renderUsers() {
 function openCreateUserModal() {
   userModalMode = 'create';
   userModalId   = null;
+  document.getElementById('um-mcp-enabled').checked = false;
   document.getElementById('um-title').textContent = 'Nutzer anlegen';
   document.getElementById('um-username').value    = '';
   document.getElementById('um-username').disabled = false;
@@ -175,6 +177,7 @@ function openEditUserModal(id) {
     document.getElementById('um-username-grp').style.display = 'none';
     document.getElementById('um-role').value  = u.role;
     document.getElementById('um-color').value = u.colorHex;
+    document.getElementById('um-mcp-enabled').checked = !!u.mcpEnabled;
     document.getElementById('um-reset-pw').checked = false;
     document.getElementById('um-reset-grp').style.display = '';
     const errEl = document.getElementById('um-err');
@@ -193,15 +196,16 @@ async function saveUser() {
 
   const role     = document.getElementById('um-role').value;
   const colorHex = document.getElementById('um-color').value;
+  const mcpEnabled = document.getElementById('um-mcp-enabled').checked;
 
   try {
     if (userModalMode === 'create') {
       const username = document.getElementById('um-username').value.trim();
       if (!username) { if (errEl) { errEl.textContent = 'Benutzername ist Pflicht.'; errEl.style.display = 'block'; } return; }
-      await api('POST', '/admin/users', { username, role, colorHex });
+      await api('POST', '/admin/users', { username, role, colorHex, mcpEnabled });
     } else {
       const resetPassword = document.getElementById('um-reset-pw').checked;
-      await api('PUT', '/admin/users/' + userModalId, { role, colorHex, resetPassword });
+      await api('PUT', '/admin/users/' + userModalId, { role, colorHex, resetPassword, mcpEnabled });
     }
     closeUserModal();
     renderUsers();

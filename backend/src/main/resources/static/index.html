@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Astral Library</title>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400;1,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=38">
+<link rel="stylesheet" href="/vendor/fonts/fonts.css?v=1">
+<link rel="stylesheet" href="/css/app.css?v=56">
 <script src="/js/d3.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="/vendor/marked/marked.umd.js?v=18.4.1"></script>
 </head>
 <body>
 
@@ -32,13 +32,13 @@
     <button class="nav-link user-action-only" id="nav-ideas" onclick="selectIdeas()" style="display:none">Ideenkammer</button>
     <!-- world buttons injected by renderTopNavWorlds() -->
   </div>
-  <div class="nav-right">
-    <button class="btn btn-sm" id="btn-login" onclick="showLoginModal()" style="display:none">Anmelden</button>
-    <span class="user-action-only" id="nav-user" style="display:none;font-family:'Inter',system-ui,sans-serif;font-size:.9rem;letter-spacing:.06em;color:var(--gold);text-transform:uppercase"></span>
-    <button class="btn btn-sm user-action-only" id="btn-logout" onclick="doLogout()" style="display:none">Abmelden</button>
-    <button class="theme-toggle" id="theme-btn" onclick="toggleTheme()">🌙</button>
-    <button class="btn btn-sm admin-only" id="btn-config" onclick="showPage('config')" style="display:none" title="Weltkonfiguration">🌐</button>
-    <button class="btn btn-sm admin-only" id="btn-gear" onclick="showPage('users')" style="display:none" title="Nutzerverwaltung">⚙</button>
+  <div class="nav-right" role="group" aria-label="Konto und Einstellungen">
+    <button class="nav-account-action" id="btn-login" onclick="showLoginModal()" style="display:none">Anmelden</button>
+    <span class="user-action-only" id="nav-user" style="display:none"></span>
+    <button class="nav-account-action user-action-only" id="btn-logout" onclick="doLogout()" style="display:none">Abmelden</button>
+    <button class="nav-account-action nav-account-icon" id="theme-btn" onclick="toggleTheme()" aria-label="Farbschema wechseln" title="Farbschema wechseln">☾</button>
+    <button class="nav-account-action nav-account-icon admin-only" id="btn-config" onclick="showPage('config')" style="display:none" aria-label="Weltkonfiguration" title="Weltkonfiguration">◎</button>
+    <button class="nav-account-action nav-account-icon admin-only" id="btn-gear" onclick="showPage('users')" style="display:none" aria-label="Nutzerverwaltung" title="Nutzerverwaltung">⚙</button>
   </div>
 </nav>
 
@@ -89,12 +89,12 @@
     <div id="mob-undated-section" style="display:none">
       <div id="mob-undated-list"></div>
     </div>
-    <p class="tl-hint world-edit-only" id="tl-hint" style="display:none">Seil anklicken um ein Ereignis einzutragen</p>
+    <p class="tl-hint world-edit-only" id="tl-hint" style="display:none">Seil anklicken, um ein Ereignis einzutragen</p>
     <div class="timeline" id="timeline"></div>
   </div>
 
   <aside class="sidebar sidebar-right">
-    <div class="sb-title">Datum Unbekannt</div>
+    <div class="sb-title">Datum unbekannt</div>
     <button class="undated-add-btn world-edit-only" onclick="openUndatedAdd()" style="display:none">+ Neuer Eintrag</button>
     <div class="undated-list" id="undated-list"></div>
     <div class="undated-hint world-edit-only" style="display:none">⠿ Ziehen zum Einordnen</div>
@@ -182,7 +182,7 @@
     <div class="m-title" id="m-title">Ereignis eintragen</div>
     <button class="m-close" onclick="closeModal()">✕</button>
     <div class="f-grid" id="f-tl">
-      <div id="m-world-info" style="font-family:'Inter',system-ui,sans-serif;font-size:.57rem;letter-spacing:.1em;text-transform:uppercase;color:var(--t3);padding:6px 10px;background:var(--bg-s);border:1px solid var(--bd);border-radius:3px;">Welt: <span id="m-world-name" style="color:var(--gold)"></span></div>
+      <div id="m-world-info">Welt: <span id="m-world-name"></span></div>
       <div class="f-grp"><label class="f-lbl">Titel *</label><input class="f-inp" id="f-ti" type="text" placeholder="z.B. Die Schwarze Flut"></div>
       <div class="f-grp"><label class="f-lbl">Datum / Zeitraum — leer = unbekannt</label><input class="f-inp" id="f-da" type="text" placeholder="z.B. Jahr 500, Zeitalter der Stürme, Frühling 1203…"></div>
       <div class="f-grp"><label class="f-lbl">Typ</label>
@@ -190,8 +190,14 @@
       </div>
       <div class="f-grp"><label class="f-lbl">Tags (kommagetrennt)</label><input class="f-inp" id="f-tg" type="text" placeholder="Magie, Ozean, Krieg"></div>
       <div class="f-grp"><label class="f-lbl">Charaktere (kommagetrennt, optional)</label><input class="f-inp" id="f-chars" type="text" placeholder="Aela, Thorin, Mira…"></div>
-      <div class="f-grp"><label class="f-lbl">Beschreibung</label>
-        <textarea class="f-inp" id="f-desc" rows="3" placeholder="Was geschah? Details, Personen, Auswirkungen…" style="resize:vertical;min-height:68px"></textarea>
+      <div class="f-grp"><label class="f-lbl" for="f-desc">Beschreibung</label>
+        <div class="wiki-toolbar" role="group" aria-label="Beschreibung formatieren">
+          <button type="button" onclick="formatTimelineDescription('bold')" aria-label="Fett" title="Fett"><b>B</b></button>
+          <button type="button" onclick="formatTimelineDescription('italic')" aria-label="Kursiv" title="Kursiv"><i>I</i></button>
+          <button type="button" onclick="formatTimelineDescription('heading')" aria-label="Überschrift" title="Überschrift">#</button>
+          <button type="button" onclick="formatTimelineDescription('list')" aria-label="Stichpunkte" title="Stichpunkte">• ≡</button>
+        </div>
+        <textarea class="f-inp" id="f-desc" rows="12" placeholder="Was geschah? Details, Personen, Auswirkungen…"></textarea>
       </div>
     </div>
     <div class="f-grid" id="f-it" style="display:none">
@@ -242,6 +248,13 @@
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="fw-map" checked> Karte</label>
           </div>
         </div>
+        <div class="f-grp"><label class="f-lbl">Discord-Integration</label>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="fw-discord-create"> Info an Discord, wenn ein neuer Wiki-Eintrag erstellt wird</label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="fw-discord-update"> Info an Discord, wenn ein Wiki-Eintrag bearbeitet wird</label>
+            <small style="color:var(--t3)">Artikel- und Weltname werden an den konfigurierten Discord-Kanal gesendet.</small>
+          </div>
+        </div>
         <div class="f-grp"><label class="f-lbl">Berechtigungen</label>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:4px">
             <div style="font-size:0.75rem;color:var(--t3);font-weight:600;padding-bottom:2px">Gäste (nicht angemeldet)</div>
@@ -267,7 +280,7 @@
       </div>
     </div>
     <div class="m-actions">
-      <button class="btn" onclick="closeModal()">Abbrechen</button>
+      <button class="btn" id="m-cancel" onclick="closeModal()">Abbrechen</button>
       <button class="btn btn-primary" id="m-save" onclick="saveEntry()">Eintragen</button>
     </div>
   </div>
@@ -289,6 +302,7 @@
         <th>Benutzername</th>
         <th>Rolle</th>
         <th>Farbe</th>
+        <th>MCP</th>
         <th>Aktionen</th>
       </tr></thead>
       <tbody id="users-body"></tbody>
@@ -338,6 +352,12 @@
       <div class="f-grp">
         <label class="f-lbl">Farbe</label>
         <input class="f-inp" id="um-color" type="color" value="#888888">
+      </div>
+      <div class="f-grp">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="um-mcp-enabled">
+          <span class="f-lbl" style="margin:0">MCP-Zugriff erlauben</span>
+        </label>
       </div>
       <div class="f-grp" id="um-reset-grp" style="display:none">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
@@ -420,8 +440,9 @@
         <button class="wiki-view-btn" id="wiki-view-alpha" onclick="setWikiView('alpha')" title="Alphabetisch">A–Z</button>
         <button class="wiki-view-btn" id="wiki-view-type" onclick="setWikiView('type')" title="Nach Typ gruppiert">Typ</button>
       </div>
-      <div class="wiki-new-entry-wrap world-edit-only" style="display:none">
-        <button class="btn btn-sm wiki-new-btn" onclick="openWikiEditor(null)">+ Neuer Eintrag</button>
+      <div class="wiki-new-entry-wrap">
+        <span>Einträge</span>
+        <button class="btn btn-sm wiki-new-btn world-edit-only" style="display:none" onclick="openWikiEditor(null)">+ Neuer Eintrag</button>
       </div>
       <div id="wiki-recent-list" class="wiki-entry-list"></div>
     </aside>
@@ -450,11 +471,11 @@
           </div>
           <div class="wiki-editor-fields">
             <div class="form-row">
-              <label>Titel</label>
+              <label for="wiki-ed-title">Titel</label>
               <input type="text" id="wiki-ed-title" placeholder="Titel des Eintrags">
             </div>
             <div class="form-row wiki-parent-row">
-              <label>Übergeordneter Eintrag</label>
+              <label for="wiki-ed-parent-input">Übergeordneter Eintrag</label>
               <div class="wiki-parent-search-wrap">
                 <input type="text" id="wiki-ed-parent-input" placeholder="Elterneintrag suchen…" autocomplete="off"
                        oninput="onWikiParentSearch(this.value)">
@@ -468,7 +489,7 @@
             </div>
             <div class="form-row two-col">
               <div>
-                <label>Typ</label>
+                <label for="wiki-ed-type">Typ</label>
                 <select id="wiki-ed-type">
                   <option value="PERSON">Person</option>
                   <option value="SPEZIES">Spezies</option>
@@ -483,13 +504,13 @@
                 </select>
               </div>
               <div>
-                <label>Welt</label>
+                <label for="wiki-ed-world">Welt</label>
                 <select id="wiki-ed-world"></select>
               </div>
             </div>
           </div>
           <div class="wiki-editor-body-wrap">
-            <label>Inhalt (Markdown)</label>
+            <label for="wiki-ed-body">Inhalt (Markdown)</label>
             <div class="wiki-toolbar" id="wiki-toolbar">
               <button type="button" onclick="wikiToolbar('bold')" title="Fett"><b>B</b></button>
               <button type="button" onclick="wikiToolbar('italic')" title="Kursiv"><i>I</i></button>
@@ -501,16 +522,14 @@
             <textarea id="wiki-ed-body" placeholder="Markdown-Inhalt…"></textarea>
           </div>
           <div class="wiki-image-upload-area" id="wiki-img-area">
-            <span>Bilder hierher ziehen oder </span>
-            <label class="btn btn-sm" style="cursor:pointer">
-              Datei wählen
-              <input type="file" id="wiki-img-input" accept="image/*" multiple style="display:none" onchange="onWikiImageSelect(event)">
-            </label>
+            <button type="button" class="btn btn-ghost wiki-image-picker" onclick="document.getElementById('wiki-img-input').click()">Bilder hinzufügen</button>
+            <span>oder hierher ziehen</span>
+            <input type="file" id="wiki-img-input" accept="image/*" multiple hidden onchange="onWikiImageSelect(event)">
           </div>
           <div id="wiki-img-preview-list" class="wiki-img-preview-list"></div>
           <div id="wiki-editor-error" class="form-error" style="display:none"></div>
           <div class="wiki-editor-actions">
-            <button class="btn" onclick="saveWikiEntry()">Speichern</button>
+            <button class="btn wiki-save-btn" onclick="saveWikiEntry()">Speichern</button>
             <button class="btn btn-ghost" onclick="closeWikiEditor()">Abbrechen</button>
           </div>
         </div>
@@ -594,7 +613,7 @@
       <div class="f-grp" id="poi-label-grp">
         <label class="f-lbl">Bezeichnung</label>
         <input class="f-inp" id="poi-label-inp" type="text" placeholder="z.B. Tempel der Exandra" maxlength="120">
-        <div id="poi-wiki-hint" style="display:none;font-size:.63rem;color:var(--gold);margin-top:4px">📖 Wiki-Artikel gefunden — wird verknüpft</div>
+        <div id="poi-wiki-hint" style="display:none">📖 Wiki-Artikel gefunden — wird verknüpft</div>
       </div>
       <div class="f-grp" id="poi-text-grp" style="display:none">
         <label class="f-lbl">Text-Format</label>
@@ -766,7 +785,7 @@
       <div id="ideas-modal-img-section" class="f-grp">
         <label class="f-lbl">Bilder (optional, max. 5 MB je Datei)</label>
         <label class="ideas-modal-img-add-btn" for="idea-f-images">📎 Bilder hinzufügen</label>
-        <input type="file" id="idea-f-images" accept="image/webp" multiple style="display:none"
+        <input type="file" id="idea-f-images" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff" multiple style="display:none"
                onchange="ideasAddPendingImages()">
         <div id="ideas-modal-img-previews" class="ideas-modal-img-previews"></div>
       </div>
@@ -787,11 +806,11 @@
   <button class="wiki-stub-toast-close" onclick="closeWikiStubToast()">✕</button>
 </div>
 
-<script src="/js/core.js?v=35"></script>
-<script src="/js/timeline.js?v=28"></script>
+<script src="/js/core.js?v=36"></script>
+<script src="/js/timeline.js?v=36"></script>
 <script src="/js/items.js?v=28"></script>
 <script src="/js/users.js?v=27"></script>
-<script src="/js/wiki.js?v=27"></script>
+<script src="/js/wiki.js?v=28"></script>
 <script src="/js/map.js?v=27"></script>
 <script src="/js/ideas.js?v=34"></script>
 

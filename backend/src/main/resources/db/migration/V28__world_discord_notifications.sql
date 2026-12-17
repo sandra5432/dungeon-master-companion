@@ -1,0 +1,2 @@
+ALTER TABLE worlds ADD COLUMN discord_wiki_create TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE worlds ADD COLUMN discord_wiki_update TINYINT(1) NOT NULL DEFAULT 0;

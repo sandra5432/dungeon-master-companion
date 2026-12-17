@@ -56,6 +56,8 @@ public class WorldService {
         world.setUserCanRead(req.getUserCanRead()   == null || req.getUserCanRead());
         world.setUserCanEdit(req.getUserCanEdit()   == null || req.getUserCanEdit());
         world.setUserCanDelete(req.getUserCanDelete() == null || req.getUserCanDelete());
+        if (req.getDiscordWikiCreate() != null) world.setDiscordWikiCreate(req.getDiscordWikiCreate());
+        if (req.getDiscordWikiUpdate() != null) world.setDiscordWikiUpdate(req.getDiscordWikiUpdate());
         return toDto(worldRepository.save(world));
     }
 
@@ -76,6 +78,8 @@ public class WorldService {
         if (req.getUserCanRead()    != null) world.setUserCanRead(req.getUserCanRead());
         if (req.getUserCanEdit()    != null) world.setUserCanEdit(req.getUserCanEdit());
         if (req.getUserCanDelete()  != null) world.setUserCanDelete(req.getUserCanDelete());
+        if (req.getDiscordWikiCreate() != null) world.setDiscordWikiCreate(req.getDiscordWikiCreate());
+        if (req.getDiscordWikiUpdate() != null) world.setDiscordWikiUpdate(req.getDiscordWikiUpdate());
         return toDto(worldRepository.save(world));
     }
 
@@ -95,6 +99,7 @@ public class WorldService {
         return new WorldDto(w.getId(), w.getName(), w.getDescription(), w.getSortOrder(), w.getMilesPerCell(),
                 w.isChronicleEnabled(), w.isWikiEnabled(), w.isMapEnabled(),
                 w.isGuestCanRead(), w.isGuestCanEdit(), w.isGuestCanDelete(),
-                w.isUserCanRead(), w.isUserCanEdit(), w.isUserCanDelete());
+                w.isUserCanRead(), w.isUserCanEdit(), w.isUserCanDelete(),
+                w.isDiscordWikiCreate(), w.isDiscordWikiUpdate());
     }
 }

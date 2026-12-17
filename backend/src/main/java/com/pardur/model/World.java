@@ -34,6 +34,16 @@ public class World {
     @Column(name = "map_enabled", nullable = false)
     private boolean mapEnabled = true;
 
+    @Column(name = "discord_wiki_create", nullable = false)
+    private boolean discordWikiCreate = false;
+    @Column(name = "discord_wiki_update", nullable = false)
+    private boolean discordWikiUpdate = false;
+
+    public boolean isDiscordWikiCreate() { return discordWikiCreate; }
+    public void setDiscordWikiCreate(boolean v) { this.discordWikiCreate = v; }
+    public boolean isDiscordWikiUpdate() { return discordWikiUpdate; }
+    public void setDiscordWikiUpdate(boolean v) { this.discordWikiUpdate = v; }
+
     @Column(name = "guest_can_read",   nullable = false) private boolean guestCanRead   = false;
     @Column(name = "guest_can_edit",   nullable = false) private boolean guestCanEdit   = false;
     @Column(name = "guest_can_delete", nullable = false) private boolean guestCanDelete = false;

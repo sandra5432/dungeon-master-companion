@@ -42,7 +42,7 @@ class WikiServiceTest {
         userRepo    = mock(UserRepository.class);
         eventRepo   = mock(TimelineEventRepository.class);
         checker     = mock(WorldPermissionChecker.class);
-        service = new WikiService(entryRepo, spoilerRepo, worldRepo, userRepo, eventRepo, checker);
+        service = new WikiService(entryRepo, spoilerRepo, worldRepo, userRepo, eventRepo, checker, mock(DiscordWikiNotificationService.class));
 
         world = new World();
         setId(world, World.class, 1);

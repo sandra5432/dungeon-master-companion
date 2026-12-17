@@ -13,6 +13,12 @@ public class CreateWorldRequest {
     private Boolean chronicleEnabled;
     private Boolean wikiEnabled;
     private Boolean mapEnabled;
+    private Boolean discordWikiCreate;
+    private Boolean discordWikiUpdate;
+    public Boolean getDiscordWikiCreate() { return discordWikiCreate; }
+    public void setDiscordWikiCreate(Boolean v) { this.discordWikiCreate = v; }
+    public Boolean getDiscordWikiUpdate() { return discordWikiUpdate; }
+    public void setDiscordWikiUpdate(Boolean v) { this.discordWikiUpdate = v; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

@@ -9,6 +9,10 @@ public class WorldDto {
     private boolean chronicleEnabled;
     private boolean wikiEnabled;
     private boolean mapEnabled;
+    private boolean discordWikiCreate;
+    private boolean discordWikiUpdate;
+    public boolean isDiscordWikiCreate() { return discordWikiCreate; }
+    public boolean isDiscordWikiUpdate() { return discordWikiUpdate; }
     private boolean guestCanRead;
     private boolean guestCanEdit;
     private boolean guestCanDelete;
@@ -19,7 +23,9 @@ public class WorldDto {
     public WorldDto(Integer id, String name, String description, Integer sortOrder, Integer milesPerCell,
                     boolean chronicleEnabled, boolean wikiEnabled, boolean mapEnabled,
                     boolean guestCanRead, boolean guestCanEdit, boolean guestCanDelete,
-                    boolean userCanRead, boolean userCanEdit, boolean userCanDelete) {
+                    boolean userCanRead, boolean userCanEdit, boolean userCanDelete,
+                    boolean discordWikiCreate, boolean discordWikiUpdate) {
+        this.discordWikiCreate = discordWikiCreate; this.discordWikiUpdate = discordWikiUpdate;
         this.id = id; this.name = name; this.description = description;
         this.sortOrder = sortOrder; this.milesPerCell = milesPerCell;
         this.chronicleEnabled = chronicleEnabled; this.wikiEnabled = wikiEnabled; this.mapEnabled = mapEnabled;

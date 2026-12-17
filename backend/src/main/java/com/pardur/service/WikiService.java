@@ -23,19 +23,21 @@ public class WikiService {
     private final UserRepository userRepository;
     private final TimelineEventRepository eventRepository;
     private final WorldPermissionChecker checker;
+    private final DiscordWikiNotificationService discord;
 
     public WikiService(WikiEntryRepository entryRepository,
                        WikiSpoilerReaderRepository spoilerReaderRepository,
                        WorldRepository worldRepository,
                        UserRepository userRepository,
                        TimelineEventRepository eventRepository,
-                       WorldPermissionChecker checker) {
+                       WorldPermissionChecker checker, DiscordWikiNotificationService discord) {
         this.entryRepository = entryRepository;
         this.spoilerReaderRepository = spoilerReaderRepository;
         this.worldRepository = worldRepository;
         this.userRepository = userRepository;
         this.eventRepository = eventRepository;
         this.checker = checker;
+        this.discord = discord;
     }
 
     // ── READ ─────────────────────────────────────────────────────────────────
@@ -157,6 +159,7 @@ public class WikiService {
         }
 
         WikiEntry saved = entryRepository.save(entry);
+        discord.notifyAfterCommit(saved, true);
         boolean authenticated = isAdmin || creatorId != null;
         return toDto(saved, authenticated, authenticated);
     }
@@ -202,6 +205,7 @@ public class WikiService {
         }
 
         WikiEntry saved = entryRepository.save(entry);
+        discord.notifyAfterCommit(saved, false);
         return toDto(saved, canReadSpoilers, canManageSpoilers);
     }
 

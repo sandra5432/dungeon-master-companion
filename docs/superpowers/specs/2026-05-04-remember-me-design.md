@@ -40,7 +40,7 @@ CREATE TABLE persistent_logins (
 
 - Register `JdbcTokenRepositoryImpl` bean backed by `DataSource`.
 - Register `PersistentTokenBasedRememberMeServices` bean:
-  - key: `${app.remember-me-key}` (Spring property; set in `application-dev.yml` for dev, via env var `APP_REMEMBER_ME_KEY` in prod)
+   - key: `${app.remember-me-key}` (Spring property supplied by the production launcher from `REMEMBER_ME_KEY`)
   - token validity: 30 days (2,592,000 seconds)
   - `setAlwaysRemember(false)` — only activates when explicitly requested
 - Wire into `filterChain` via `http.rememberMe(r -> r.rememberMeServices(rememberMeServices))`.
@@ -85,38 +85,15 @@ Add checkbox below the password field:
 
 ### `application.yml` (base config)
 
-Add the property with a clearly-labelled dev fallback:
+Local development uses the development fallback. Production uses `REMEMBER_ME_KEY` from the service account environment.
 
-```yaml
-app:
-  remember-me-key: ${app.remember-me-key:[REDACTED]}
-```
+### Production launcher
 
-The fallback covers local dev without any extra configuration. In production the bat file overrides it.
-
-### `start-pardur.bat` (production)
-
-The bat file already passes all secrets as JVM `-D` flags. Add the key the same way:
-
-```bat
-:: --- Remember-me secret ---
-set REMEMBER_ME_KEY=<your-generated-key>
-```
-
-And pass it to the JVM alongside the existing flags:
-
-```bat
-java -Dspring.profiles.active=prod ^
-     ...
-     -Dapp.remember-me-key=%REMEMBER_ME_KEY% ^
-     -jar "%JAR%"
-```
-
-No changes needed to `application-prod.yml`.
+Use a local copy of `start-pardur.template.bat`. Spring resolves the literal placeholder at runtime. Keep passwords and keys out of command lines and version control.
 
 ---
 
-## Secret Key — Format & Example
+## Secret Key Format
 
 The key is an arbitrary string used to sign remember-me tokens (HMAC). Requirements:
 
@@ -124,18 +101,13 @@ The key is an arbitrary string used to sign remember-me tokens (HMAC). Requireme
 - **Characters**: any printable ASCII — letters, digits, `-`, `_`, `!`, `@`, etc.
 - **No spaces**
 
-Example (replace with your own generated value):
-```
-[REDACTED]
-```
-
 Generate one in KeePass: use the "Password Generator" with 48 characters, mixed case + digits + symbols (excluding whitespace).
 
 **Where to put the key after generation:**
 
 | Environment | Where |
 |---|---|
-| **Production** | `start-pardur.bat` — `set REMEMBER_ME_KEY=<value>` |
+| **Production** | `REMEMBER_ME_KEY` in the service account environment |
 | **Local dev** | Not needed — the fallback in `application.yml` is used automatically |
 
 ---

@@ -23,7 +23,7 @@
 | Modify | `backend/src/main/resources/static/css/app.css` | Add `.f-lbl-inline` style for checkbox label |
 | Modify | `backend/src/main/resources/static/js/core.js` | Reset checkbox in `showLoginModal()`; pass `rememberMe` in `doLogin()` |
 | Modify | `backend/src/main/resources/static/js/timeline.js` | Read checkbox in `_saveEntry()` login branch |
-| Modify | `start-pardur.bat` | Add `REMEMBER_ME_KEY` variable and `-D` flag |
+| Configure locally | `start-pardur.bat` | Use `start-pardur.template.bat` and the service account environment |
 | Modify | `e2e/allgemein.spec.js` | Add `AL-G-004` tests for remember-me behaviour |
 
 ---
@@ -139,10 +139,10 @@ In `backend/src/main/resources/application.yml`, append after the `server:` bloc
 
 ```yaml
 app:
-  remember-me-key: [REDACTED]
+  remember-me-key: ${REMEMBER_ME_KEY}
 ```
 
-The production value is supplied via `-Dapp.remember-me-key=...` in `start-pardur.bat` (Task 7) and overrides this default at runtime.
+The production launcher resolves the key from the service account environment (Task 8).
 
 - [ ] **Step 3: Commit**
 
@@ -632,55 +632,9 @@ git commit -m "feat(auth): wire rememberMe checkbox through showLoginModal/doLog
 
 ### Task 8: Production bat file
 
-**Files:**
-- Modify: `start-pardur.bat`
-
-- [ ] **Step 1: Add `REMEMBER_ME_KEY` variable**
-
-After the `set DB_PASSWORD=...` line, add:
-
-```bat
-:: --- Remember-me secret ---
-set REMEMBER_ME_KEY=[REDACTED]
-```
-
-⚠️ **Replace the value** with a 48-character random string generated in KeePass (mixed case + digits + symbols, no spaces) before deploying to production. Example format: `[REDACTED]`
-
-- [ ] **Step 2: Pass the key as a JVM flag**
-
-Find:
-
-```bat
-java -Dspring.profiles.active=prod ^
-     -DPORT=%PORT% ^
-     -DDB_HOST=%DB_HOST% ^
-     -DDB_PORT=%DB_PORT% ^
-     -DDB_NAME=%DB_NAME% ^
-     -DDB_USER=%DB_USER% ^
-     -DDB_PASSWORD=%DB_PASSWORD% ^
-     -jar "%JAR%"
-```
-
-Replace with:
-
-```bat
-java -Dspring.profiles.active=prod ^
-     -DPORT=%PORT% ^
-     -DDB_HOST=%DB_HOST% ^
-     -DDB_PORT=%DB_PORT% ^
-     -DDB_NAME=%DB_NAME% ^
-     -DDB_USER=%DB_USER% ^
-     -DDB_PASSWORD=%DB_PASSWORD% ^
-     -Dapp.remember-me-key=%REMEMBER_ME_KEY% ^
-     -jar "%JAR%"
-```
-
-- [ ] **Step 3: Commit**
-
-```
-git add start-pardur.bat
-git commit -m "feat(auth): pass REMEMBER_ME_KEY to JVM in start-pardur.bat"
-```
+- [ ] Generate a unique key in a password manager and set `REMEMBER_ME_KEY` in the service account environment.
+- [ ] Use a local copy of `start-pardur.template.bat`. Keep `start-pardur.bat` out of Git.
+- [ ] Keep secrets out of JVM arguments. The template passes a literal placeholder for Spring to resolve.
 
 ---
 

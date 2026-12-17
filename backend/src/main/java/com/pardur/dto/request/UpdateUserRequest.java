@@ -6,6 +6,9 @@ public class UpdateUserRequest {
 
     @Pattern(regexp = "ADMIN|USER", message = "Role must be ADMIN or USER")
     private String role;
+    private Boolean mcpEnabled;
+    public Boolean getMcpEnabled() { return mcpEnabled; }
+    public void setMcpEnabled(Boolean enabled) { this.mcpEnabled = enabled; }
 
     @Pattern(regexp = "#[0-9a-fA-F]{6}", message = "colorHex must be a valid hex colour like #aabbcc")
     private String colorHex;

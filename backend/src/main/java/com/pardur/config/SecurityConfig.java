@@ -89,7 +89,9 @@ public class SecurityConfig {
             PersistentTokenBasedRememberMeServices rememberMeServices) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/index.html", "/js/**", "/css/**", "/favicon.ico", "/world/**", "/ideas", "/ideas/**").permitAll()
+                .requestMatchers("/", "/index.html", "/js/**", "/css/**", "/vendor/**", "/favicon.ico", "/world/**", "/ideas", "/ideas/**").permitAll()
+                .requestMatchers("/mcp", "/oauth-register", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp").permitAll()
+                .requestMatchers("/api/mcp/token").authenticated()
                 .requestMatchers("/api/login", "/api/logout", "/api/auth/status", "/api/auth/change-password").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/items/**").permitAll()
                 .requestMatchers(HttpMethod.GET,    "/api/worlds").permitAll()

@@ -26,10 +26,16 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    private UserDto toDto(User user) {
+        UserDto dto = new UserDto(user.getId(), user.getUsername(), user.getRole(), user.getColorHex(), user.getCreatedAt());
+        dto.setMcpEnabled(user.isMcpEnabled());
+        return dto;
+    }
+
     @Transactional(readOnly = true)
     public List<UserDto> listUsers() {
         return userRepository.findAll().stream()
-                .map(u -> new UserDto(u.getId(), u.getUsername(), u.getRole(), u.getColorHex(), u.getCreatedAt()))
+                .map(u -> toDto(u))
                 .collect(Collectors.toList());
     }
 
@@ -47,12 +53,13 @@ public class UserService {
         }
         User user = new User();
         user.setUsername(req.getUsername());
+        user.setMcpEnabled(Boolean.TRUE.equals(req.getMcpEnabled()));
         user.setRole(req.getRole());
         user.setColorHex(req.getColorHex());
         user.setPassword(passwordEncoder.encode(req.getUsername()));
         user.setMustChangePassword(true);
         User saved = userRepository.save(user);
-        return new UserDto(saved.getId(), saved.getUsername(), saved.getRole(), saved.getColorHex(), saved.getCreatedAt());
+        return toDto(saved);
     }
 
     @Transactional
@@ -65,12 +72,17 @@ public class UserService {
         if (req.getColorHex() != null) {
             user.setColorHex(req.getColorHex());
         }
+        if (req.getMcpEnabled() != null) {
+            user.setMcpEnabled(req.getMcpEnabled());
+            if (!user.isMcpEnabled()) user.revokeMcpAccess();
+        }
         if (req.isResetPassword()) {
+            user.revokeMcpAccess();
             user.setPassword(passwordEncoder.encode(user.getUsername()));
             user.setMustChangePassword(true);
         }
         User saved = userRepository.save(user);
-        return new UserDto(saved.getId(), saved.getUsername(), saved.getRole(), saved.getColorHex(), saved.getCreatedAt());
+        return toDto(saved);
     }
 
     @Transactional
@@ -90,6 +102,7 @@ public class UserService {
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password incorrect");
         }
+        user.revokeMcpAccess();
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
         userRepository.save(user);

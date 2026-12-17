@@ -3,6 +3,9 @@ package com.pardur.dto.response;
 import java.time.LocalDateTime;
 
 public class UserDto {
+    private boolean mcpEnabled;
+    public boolean isMcpEnabled() { return mcpEnabled; }
+    public void setMcpEnabled(boolean enabled) { this.mcpEnabled = enabled; }
     private Integer id;
     private String username;
     private String role;

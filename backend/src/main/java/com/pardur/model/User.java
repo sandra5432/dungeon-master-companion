@@ -27,6 +27,25 @@ public class User {
     @Column(name = "color_hex", nullable = false, length = 7)
     private String colorHex = "#888888";
 
+    @org.hibernate.annotations.ColumnDefault("false")
+    @Column(name = "mcp_enabled", nullable = false)
+    private boolean mcpEnabled;
+
+    @org.hibernate.annotations.ColumnDefault("0")
+    @Column(name = "mcp_access_version", nullable = false)
+    private long mcpAccessVersion;
+
+    public long getMcpAccessVersion() { return mcpAccessVersion; }
+    public void revokeMcpAccess() { mcpTokenHash = null; mcpAccessVersion++; }
+
+    @Column(name = "mcp_token_hash", length = 64, unique = true)
+    private String mcpTokenHash;
+
+    public boolean isMcpEnabled() { return mcpEnabled; }
+    public void setMcpEnabled(boolean enabled) { this.mcpEnabled = enabled; }
+    public String getMcpTokenHash() { return mcpTokenHash; }
+    public void setMcpTokenHash(String hash) { this.mcpTokenHash = hash; }
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

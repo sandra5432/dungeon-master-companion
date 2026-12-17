@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN mcp_access_version BIGINT NOT NULL DEFAULT 0;

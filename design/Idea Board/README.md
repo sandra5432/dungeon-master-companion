@@ -8,7 +8,7 @@ The **Ideenkammer** is a new module for the *Seekarten der Zeit* D&D campaign co
 
 ## About the Design File
 
-`Idea Board.html` is a **high-fidelity, interactive HTML prototype**. It is a design reference — not production code. The task is to **recreate this design in the existing Pardur Spring Boot / Vanilla JS codebase** (`backend/src/main/resources/static/`), following the conventions in `CLAUDE.md` exactly.
+`Idea Board.html` is a **high-fidelity, interactive HTML prototype**. It is a design reference — not production code. The task is to **recreate this design in the existing Pardur Spring Boot / Vanilla JS codebase** (`backend/src/main/resources/static/`), following the conventions in `AGENTS.md` and `backend/AGENTS.md` exactly.
 
 **Fidelity:** High-fidelity. Pixel-perfect colors, typography, spacing, interactions, and transitions should be matched using the existing CSS custom-property token system already defined in `app.css`.
 

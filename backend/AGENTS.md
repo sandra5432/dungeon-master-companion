@@ -1,41 +1,13 @@
-# CLAUDE.md — Pardur App
+# Pardur application rules
 
-## Build Tools
-
-- **Maven:** `/c/Program Files/JetBrains/IntelliJ IDEA 2025.3.3/plugins/maven/lib/maven3/bin/mvn`
-  - Use this full path for all `mvn` commands (not on PATH)
-  - Always run from `backend/` directory: `cd backend && "/c/Program Files/JetBrains/IntelliJ IDEA 2025.3.3/plugins/maven/lib/maven3/bin/mvn" <goal>`
-
-## Project Overview
-
-Web application for managing D&D/tabletop RPG items. Currently has a Node.js/Express prototype (`item-management-list/`). The target architecture is a **Java Spring Boot backend** with a vanilla JS/HTML frontend.
-
-## Legacy Reference Code
-
-`item-management-list/` contains the **original Node.js/Express prototype**. It is kept for reference only — do not modify it, extend it, or use it as a base for new features. All new development goes into the Spring Boot backend.
-
-## Architecture
-
-```
-pardur-app/
-├── backend/          # Spring Boot (Maven)
-│   └── src/main/java/com/pardur/
-│       ├── controller/   # REST controllers (@RestController)
-│       ├── service/      # Business logic (@Service)
-│       ├── repository/   # Data access (@Repository, JpaRepository)
-│       ├── model/        # JPA entities (@Entity)
-│       ├── dto/          # Request/Response DTOs
-│       ├── security/     # Spring Security config
-│       └── exception/    # Global exception handling
-└── frontend/         # Vanilla JS + HTML served as static files
-```
+Read the [repository rules](../AGENTS.md) first. These conventions apply to application code, including static resources. The production gate applies to every database change.
 
 ## Spring Boot Backend — Best Practices
 
 ### Project Setup
 - Java 21 (LTS), Spring Boot 3.x
 - Build tool: Maven (`pom.xml`)
-- Database: MySQL via Spring Data JPA + Hibernate
+- Database: MariaDB 10.5.8 observed in production via MySQL Connector/J, Spring Data JPA and Hibernate. Verify [server settings](../docs/development/database-safety.md) and effective JDBC session settings before migration.
 - Auth: Spring Security with session-based authentication (matching current design)
 
 ### Dependency Selection
@@ -151,7 +123,7 @@ public class GlobalExceptionHandler {
 - Configure `SecurityFilterChain` bean in a `@Configuration` class
 - Public endpoints: `GET /api/items`, `GET /api/items/{id}`, `POST /api/login`
 - Protected (admin only): `POST /api/items`, `PUT /api/items/{id}`, `DELETE /api/items/{id}`
-- Password hashing: `BCryptPasswordEncoder` (already used in Node.js version)
+- Password hashing: `BCryptPasswordEncoder`
 - CSRF: disable only for REST APIs consumed by same-origin SPA
 
 ```java
@@ -195,11 +167,8 @@ server:
   port: 8080
 ```
 
-### Database Migrations
-- Use **Flyway** for schema management instead of `ddl-auto: create`
-- Migration files: `src/main/resources/db/migration/V1__init.sql`, `V2__add_index.sql`
-- Never edit existing migration files — always add new ones
-- **Every new migration script requires a second review pass before it is considered complete** — check syntax, verify it applies cleanly on a fresh database, and confirm it does not break existing data
+### Database migrations
+Follow the [mandatory Flyway rules](../AGENTS.md) and [verification procedure](../docs/development/database-safety.md) before changing any schema, data or recovery logic.
 
 ### Testing
 - Unit tests: JUnit 5 + Mockito, test service layer with mocked repositories
@@ -209,6 +178,7 @@ server:
 - Never mock the database in integration tests
 
 ### Logging
+Treat logging examples as structural only. Redact sensitive arguments, return values and exception messages before logging.
 - Use SLF4J (`private static final Logger log = LoggerFactory.getLogger(Foo.class)`)
 - Log at appropriate levels: DEBUG for internals, INFO for business events, WARN/ERROR for failures
 - Never log passwords, tokens, or PII
@@ -272,10 +242,10 @@ public class MapPoiService {
 - Vanilla JS — no framework unless explicitly added
 - Single entry point: `index.html` as SPA; all non-API routes forward to it
 - Static files served from `src/main/resources/static/` (Spring Boot)
-- Files: `index.html`, `js/app.js`, `css/app.css`
+- Files: `index.html`, `js/core.js`, feature scripts in `js/` and `css/app.css`
 
 ### State Management
-- All application state lives in a single `state` object at the top of `app.js`
+- All application state lives in a single `state` object at the top of `js/core.js`
 - Never store derived data in state — compute it from `state.events`, `state.items`, etc.
 - Auth state shape: `{ loggedIn, isAdmin, userId, username, colorHex, mustChangePassword }`
 
@@ -286,7 +256,7 @@ public class MapPoiService {
 - Ownership checks (edit/delete buttons on events): check `state.auth.isAdmin || event.createdByUserId === state.auth.userId` in JS, never rely on CSS alone
 
 ### API Calls
-- All calls go through the `api(method, path, body)` wrapper — never use raw `fetch` for API calls
+- All calls go through the `api(method, path, body)` wrapper (use the shared `apiUpload` wrapper for multipart uploads) — never use raw `fetch` for API calls
 - The wrapper handles 401 (redirects to login) and non-OK responses uniformly
 - Always `await` API calls inside `try/catch`; show `alert('Fehler: ' + e.message)` on failure
 
@@ -325,7 +295,7 @@ async function loadMapData(worldId) {
 ```
 
 ### Documentation (Frontend)
-- Every function in `app.js` must have a JSDoc comment: one sentence describing what it does, `@param` for non-obvious parameters, `@returns` if non-void
+- Every function in first-party JavaScript must have a JSDoc comment: one sentence describing what it does, `@param` for non-obvious parameters, `@returns` if non-void
 - Group-level section banners (the `══` dividers) already separate logical areas — add a one-line description comment after each banner
 - For complex render functions, briefly note what state they read and what DOM element they write to
 
@@ -356,37 +326,12 @@ Keep files focused but avoid over-fragmentation. A file that is slightly over a 
 ### Frontend (JS / CSS / HTML)
 | File | Soft target | Hard limit | Notes |
 |------|-------------|------------|-------|
-| `app.js` | — | 5 000 lines | Split into `map.js`, `wiki.js`, etc. only when a section clearly has no shared state with the rest |
+| Each first-party JS file | — | 5 000 lines | Split into `map.js`, `wiki.js`, etc. only when a section clearly has no shared state with the rest |
 | `app.css` | — | 3 000 lines | Split by feature section only when the file becomes hard to navigate |
 | `index.html` | — | 600 lines | Inline all page fragments; no external template includes |
 
-- The `app.js` file is intentionally a single file SPA — do not fragment it into micro-modules
+- Keep the SPA and its existing feature scripts cohesive — do not fragment them into micro-modules
 - When a section does warrant extraction, move the entire logical section (state, render, event handlers) together — never split state from its render functions
-
-## Security Checklist
-- [ ] No credentials in source code — use env vars
-- [ ] All admin endpoints protected by `hasRole("ADMIN")`
-- [ ] Input validated on all request bodies (`@Valid`)
-- [ ] SQL injection impossible — use JPA/parameterized queries only
-- [ ] Passwords stored as BCrypt hashes
-- [ ] Session cookie: `httpOnly=true`, `secure=true` in production
-- [ ] HTTPS enforced in production
-
-## Before Every `git push` — Manual Test Gate
-
-**REQUIRED:** Before running `git push`, always ask the user:
-
-> "Before I push, please do a quick manual smoke test:
-> 1. Start the app (`mvn spring-boot:run -Dspring-boot.run.profiles=dev`)
-> 2. Log in as `admin` / `4711` — confirm the password-change overlay appears
-> 3. Change the password, confirm the app loads normally after
-> 4. Create a timeline event, verify it appears attributed to your user
-> 5. Log out, log in as `user` / `user`, create an event, confirm edit/delete only appears on your own events
-> 6. Log back in as admin — confirm the ⚙ gear icon is visible and user management works
->
-> All good to push?"
-
-Do **not** push until the user confirms.
 
 ## Common Pitfalls to Avoid
 

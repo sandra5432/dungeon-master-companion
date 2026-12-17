@@ -27,22 +27,25 @@ Thumbs.db
 *.log
 logs/
 
-# Node (legacy prototype)
-item-management-list/node_modules/
-item-management-list/.env
-
 # Brainstorm / visual companion artefacts
 .superpowers/
 
 # Git worktrees
 .worktrees/
 
-# Node modules (root)
+# Node modules
 node_modules/
 
 # Playwright test artifacts
 test-results/
 playwright-report/
+.playwright-mcp/
+.playwright-cli/
+pw-results.json
 
-# Claude Code session data
-.claude/
+# Local archive of historical drafts and one-off test scripts
+/.local-archive/
+
+# Temporary OAuth dependency downloads
+pardur-oauth-libraries-*.zip
+pardur-oauth-maven-*.zip

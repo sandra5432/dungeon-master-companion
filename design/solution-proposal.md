@@ -735,14 +735,14 @@ All endpoints are prefixed with `/api`. Content type is JSON. Authentication use
 - [ ] Verify session cookie: `httpOnly=true` (dev), `secure=true` (prod profile).
 - [ ] Security audit: confirm all POST/PUT/DELETE return 401 without a session.
 - [ ] Run `git grep -i password` to confirm no credentials in committed files.
-- [ ] Update `CLAUDE.md` with new package structure and Flyway migration list.
+- [ ] Update `docs/development/architecture.md` with new package structure and Flyway migration list.
 - [ ] Write `README.md` with local dev setup (HeidiSQL setup, env vars, `mvn spring-boot:run`).
 
 ### Phase 5 — Decommission Old Prototype (final)
 
 - [ ] Confirm all `item_management` data migrated to `seekarten` database.
 - [ ] Archive `item-management-list/` — stays in repo history as reference, not touched.
-- [ ] Update CLAUDE.md note to confirm prototype is archived.
+- [ ] Update the architecture note to confirm prototype is archived.
 
 ---
 

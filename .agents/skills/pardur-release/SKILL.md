@@ -11,6 +11,12 @@ Lies [Projektregeln](../../../AGENTS.md), [Testanleitung](../../../docs/developm
 
 ## Kandidat bestimmen
 
+Für den bestehenden Windows-Server bei jeder Deployment-Vorbereitung den privaten
+Ordner gemäß AGENTS.md mit `scripts/prepare-server.ps1` aktualisieren. Nur dieses
+lokale Paket enthält die benötigten privaten Einstellungen. Den Inhalt weder
+veröffentlichen noch in ein allgemeines Release-Archiv aufnehmen. Caddy läuft
+bereits. Kein Installationsskript, kein Dienstneustart. Die Freigabe separat prüfen.
+
 - Ermittle die tatsächlich ausgelieferte Version anhand belegter Informationen. Kennzeichne fehlende Basis und frage gezielt nach. Nutze den letzten Tag nur bei belegter Übereinstimmung.
 - Prüfe Git-Status, Änderungen seit der Basis, Index, Arbeitsbaum und unversionierte Dateien. Unterscheide Änderungen am Kandidaten von lokalem Material. Vergleiche bei vorhandenem Artefakt dessen Inhalt mit dem vorgesehenen Stand. Dokumentiere Dateiname und SHA-256, falls verfügbar.
 - Prüfe Maven- und npm-Abhängigkeiten, Java-Version, Profile, Startskripte, Caddy/HTTPS, OAuth/MCP und erforderliche Konfigurationsschlüssel auf Änderungen. Keine geheimen Werte ausgeben. Keine lokalen Umgebungsdateien, Backups, Testberichte oder Reparaturwerkzeuge in ein Standardpaket übernehmen.

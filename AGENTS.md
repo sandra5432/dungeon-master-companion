@@ -1,5 +1,13 @@
 # Pardur project instructions
 
+## Database selection for local tests
+
+H2 is optional for quick, targeted tests during development. For full test
+runs, use only isolated local MariaDB for all database-backed tests. Verify
+the effective datasource and disable automatic fallback to H2. If MariaDB
+is unavailable, report the full run as blocked. Migration and release
+checks always require MariaDB matching production as specified below.
+
 ## Production database migrations — mandatory release gate (critical)
 
 Pardur's production data and availability are non-negotiable. Treat every
@@ -62,6 +70,20 @@ Production observed on 2026-12-17: MariaDB 10.5.8, utf8 / utf8_general_ci, expli
 - Read [architecture](docs/development/architecture.md) for project structure. For any application change or review, read [backend/AGENTS.md](backend/AGENTS.md), including its frontend rules. For browser tests also read [e2e/AGENTS.md](e2e/AGENTS.md). Apply all relevant rules even when starting from the repository root.
 - Before database work, also read [database safety](docs/development/database-safety.md). The production gate above always applies, including during recovery and release advice.
 - Keep project instructions outside application resources. Never copy local tool permission lists or secrets into versioned files.
+
+## Default Windows deployment package
+
+For every Pardur deployment preparation, use the pardur-release skill and run
+`powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/prepare-server.ps1` from the project root.
+Prepare the private folder `target/pardur-server` with the current working tree,
+including the real start-pardur.bat, server.env.local, backend/.env, backend/pom.xml,
+backend/src/main, Caddyfile and start-pardur-https.bat. Keep the existing server
+layout. Java 21, Maven and MariaDB are installed and Caddy is already running.
+The BAT builds the JAR on the server. Exclude Caddy installation, templates,
+tests, build outputs, dependencies, backups and local development data.
+Preserve private settings, never print, commit or publish them. Verify the
+package and build from a separate source copy. Report size and gate status.
+Preparation alone never authorizes transfer, restart or migration.
 
 ## Verification and documentation
 

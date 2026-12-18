@@ -20,7 +20,6 @@ spring-boot-starter-validation
 
 <!-- Database -->
 mysql-connector-j
-<!-- or H2 for local dev/tests -->
 
 <!-- Testing -->
 spring-boot-starter-test
@@ -173,7 +172,7 @@ Follow the [mandatory Flyway rules](../AGENTS.md) and [verification procedure](.
 ### Testing
 - Unit tests: JUnit 5 + Mockito, test service layer with mocked repositories
 - Integration tests: `@SpringBootTest` + `@AutoConfigureMockMvc` for controller tests
-- Use `@DataJpaTest` with in-memory H2 for repository tests
+- H2 is optional for quick, targeted development tests. Full test runs must use isolated local MariaDB exclusively. For `@DataJpaTest` with MariaDB, disable embedded database replacement with `@AutoConfigureTestDatabase(replace = Replace.NONE)`. Migration and release checks always require production-matching MariaDB.
 - Test coverage targets: service layer 80%+, controllers via integration tests
 - Never mock the database in integration tests
 

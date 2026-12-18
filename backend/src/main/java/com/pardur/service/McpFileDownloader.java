@@ -20,7 +20,7 @@ public class McpFileDownloader {
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
             for (int hop = 0; hop <= 2; hop++) {
                 validate(uri);
-                for (InetAddress address : InetAddress.getAllByName(uri.getHost())) {
+                for (InetAddress address : resolve(uri.getHost())) {
                     byte[] ip = address.getAddress();
                     if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isSiteLocalAddress()
                             || address.isLinkLocalAddress() || address.isMulticastAddress()
@@ -28,7 +28,7 @@ public class McpFileDownloader {
                             || (ip.length == 4 && (ip[0] & 0xff) == 100 && (ip[1] & 0xc0) == 64))
                         throw invalid("File host is not publicly reachable");
                 }
-                HttpsURLConnection connection = (HttpsURLConnection) uri.toURL().openConnection(java.net.Proxy.NO_PROXY);
+                HttpsURLConnection connection = open(uri);
                 connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(8_000);
                 connection.setReadTimeout(10_000);
@@ -62,6 +62,14 @@ public class McpFileDownloader {
             // Never disclose or log private signed download URLs.
             throw invalid("Image download failed or invalid file link");
         }
+    }
+
+    InetAddress[] resolve(String host) throws IOException {
+        return InetAddress.getAllByName(host);
+    }
+
+    HttpsURLConnection open(URI uri) throws IOException {
+        return (HttpsURLConnection) uri.toURL().openConnection(java.net.Proxy.NO_PROXY);
     }
 
     /** Rejects arbitrary URLs, credentials, nonstandard ports and non-OpenAI file hosts. */

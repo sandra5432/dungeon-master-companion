@@ -1046,25 +1046,35 @@ function linkifyWikiTitles(html, excludeId) {
   let n;
   while ((n = walker.nextNode())) textNodes.push(n);
 
-  for (const textNode of textNodes) {
-    const text = textNode.textContent;
-    let result = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    let modified = false;
-    for (const { id, title } of sorted) {
-      const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const re = new RegExp(`(?<!\\w)${escaped}(?!\\w)`, 'gi');
-      const next = result.replace(re, match =>
-        `<a class="wiki-inline-link" href="#" data-wiki-id="${id}" onclick="openWikiFromEvent(${id});return false">${match}</a>`
-      );
-      if (next !== result) { result = next; modified = true; }
+  // Match once on the original text. A shorter title must never rewrite a generated link.
+  const titles = new Map();
+  for (const {title, id} of sorted) {
+    if (title && !titles.has(title.toLowerCase())) titles.set(title.toLowerCase(), id);
+  }
+  if (!titles.size) return html;
+  const alternatives = [...titles.keys()].map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp('(?<![\\p{L}\\p{N}_])(?:' + alternatives.join('|') + ')(?![\\p{L}\\p{N}_])', 'giu');
+  for (const node of textNodes) {
+    const fragment = document.createDocumentFragment();
+    let offset = 0;
+    for (const match of node.data.matchAll(pattern)) {
+      const id = titles.get(match[0].toLowerCase());
+      if (!Number.isInteger(id)) continue;
+      fragment.append(node.data.slice(offset, match.index));
+      const link = document.createElement('a');
+      link.className = 'wiki-inline-link';
+      link.href = '#';
+      link.dataset.wikiId = id;
+      link.setAttribute('onclick', 'openWikiFromEvent(' + id + ');return false');
+      link.textContent = match[0];
+      fragment.append(link);
+      offset = match.index + match[0].length;
     }
-    if (modified) {
-      const span = document.createElement('span');
-      span.innerHTML = result;
-      textNode.parentNode.replaceChild(span, textNode);
+    if (offset) {
+      fragment.append(node.data.slice(offset));
+      node.replaceWith(fragment);
     }
   }
-
   return temp.innerHTML;
 }
 

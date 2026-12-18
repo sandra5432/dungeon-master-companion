@@ -82,7 +82,10 @@ public class McpController {
         try {
             Object result = switch (method) {
                 case "initialize" -> Map.of("protocolVersion", protocol(params),
-                        "capabilities", Map.of("tools", Map.of()), "serverInfo", Map.of("name", "pardur", "version", "1.0"));
+                        "instructions", McpImageWidget.IMAGE_SOURCE,
+                        "capabilities", Map.of("tools", Map.of(), "resources", Map.of()), "serverInfo", Map.of("name", "pardur", "version", "1.0"));
+                case "resources/list" -> McpImageWidget.list();
+                case "resources/read" -> McpImageWidget.read(params.path("uri").asText());
                 case "ping" -> Map.of();
                 case "tools/list" -> Map.of("tools", tools());
                 case "tools/call" -> call(params, auth);
@@ -142,6 +145,11 @@ public class McpController {
     private Object call(JsonNode params, Authentication auth) {
         JsonNode a = params.path("arguments");
         try {
+            if ("choose_wiki_image".equals(params.path("name").asText())) {
+                int entryId = id(a, "id");
+                images.requireUploadAccess(entryId, auth);
+                return McpImageWidget.open(wiki.get(entryId, auth), a.path("caption").asText(""));
+            }
             Object data = switch (params.path("name").asText()) {
                 case "list_worlds" -> worlds.getAllWorlds(auth).stream()
                         .map(w -> Map.of("id", w.getId(), "name", w.getName(), "wikiEnabled", w.isWikiEnabled())).toList();
@@ -156,20 +164,30 @@ public class McpController {
                 case "attach_wiki_image" -> {
                     int entryId = id(a, "id");
                     images.requireUploadAccess(entryId, auth);
+                    if (!List.of("chat", "attachment").contains(a.path("source").asText()))
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, McpImageWidget.IMAGE_SOURCE);
                     JsonNode file = a.path("file");
                     if (!file.isObject() || !file.path("file_id").isTextual()
                             || file.path("file_id").asText().isBlank() || !file.path("download_url").isTextual())
-                        throw new IllegalArgumentException("Attach a ChatGPT image file");
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, McpImageWidget.FALLBACK);
                     String caption = a.path("caption").asText(null);
                     if (caption != null && caption.length() > 255)
                         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Caption exceeds 255 characters");
-                    byte[] bytes = downloader.download(file.path("download_url").asText(), 10 * 1024 * 1024);
-                    var attached = images.uploadBytes(entryId, bytes, caption, auth);
-                    yield Map.of("entryId", entryId, "image", attached, "contentType", "image/webp");
+                    byte[] bytes;
+                    try { bytes = downloader.download(file.path("download_url").asText(), 10 * 1024 * 1024); }
+                    catch (ResponseStatusException e) {
+                        throw new ResponseStatusException(e.getStatusCode(), e.getReason() + ". " + McpImageWidget.FALLBACK);
+                    }
+                    var attached = images.uploadFromChat(entryId, bytes, caption, auth);
+                    yield Map.of("entryId", entryId, "image", attached.image(), "fileName", attached.fileName(),
+                            "contentType", "image/webp");
                 }
                 default -> throw new IllegalArgumentException("Unknown tool");
             };
-            return Map.of("content", List.of(Map.of("type", "text", "text", mapper.writeValueAsString(data))));
+            var content = List.of(Map.of("type", "text", "text", mapper.writeValueAsString(data)));
+            if ("attach_wiki_image".equals(params.path("name").asText()))
+                return Map.of("content", content, "structuredContent", data);
+            return Map.of("content", content);
         } catch (ResponseStatusException e) {
             return Map.of("isError", true, "content", List.of(Map.of("type", "text",
                     "text", e.getReason() != null ? e.getReason() : "Request denied.")));
@@ -206,23 +224,10 @@ public class McpController {
             tool("update_wiki_entry", "Replace wiki entry fields; provide the complete desired title, type, body and parent",
                     Map.of("id", id, "title", text, "type", type, "body", text, "parentId", id),
                     List.of("id", "title", "type", "body"), false),
-            imageTool(id, text));
+            McpImageWidget.imageTool(id, text), McpImageWidget.picker(id, text));
     }
 
-    private static Map<String,Object> imageTool(Map<String,?> id, Map<String,?> text) {
-        var file = Map.of("type", "object", "properties", Map.of("download_url", text, "file_id", text,
-                "mime_type", text, "file_name", text), "required", List.of("download_url", "file_id"),
-                "additionalProperties", false);
-        var result = new java.util.LinkedHashMap<>(tool("attach_wiki_image",
-                "Attach an uploaded or generated image file (max 10 MB) to an existing wiki entry; converts to WebP and preserves existing images",
-                Map.of("id", id, "caption", text, "file", file), List.of("id", "file"), false));
-        result.put("_meta", Map.of("securitySchemes", List.of(Map.of("type", "oauth2", "scopes", List.of(McpTransport.SCOPE))),
-                "openai/fileParams", List.of("file")));
-        result.put("annotations", Map.of("readOnlyHint", false, "destructiveHint", false, "openWorldHint", true));
-        return result;
-    }
-
-    private static Map<String,Object> tool(String name, String description, Map<String,?> properties,
+    static Map<String,Object> tool(String name, String description, Map<String,?> properties,
                                            List<String> required, boolean readOnly) {
         return Map.of("name", name, "description", description,
                 "inputSchema", Map.of("type", "object", "properties", properties, "required", required),

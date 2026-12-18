@@ -43,19 +43,27 @@ public class WikiImageService {
                                Authentication auth) throws IOException {
         if (file.getSize() > MAX_BYTES)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Image exceeds 10 MB");
-        return uploadBytes(entryId, file.getBytes(), caption, auth);
+        return store(requireEditableEntry(entryId, auth), file.getBytes(), caption, null);
     }
 
     /** Attaches image bytes received via MCP, preserving the existing wiki entry. */
     @Transactional
-    public WikiImageDto uploadBytes(Integer entryId, byte[] data, String caption, Authentication auth) {
+    public NamedUpload uploadFromChat(Integer entryId, byte[] data, String caption, Authentication auth) {
         WikiEntry entry = requireEditableEntry(entryId, auth);
+        String name = WikiImageName.create(entry.getTitle(), entryId);
+        return new NamedUpload(store(entry, data, caption, name), name);
+    }
+
+    public record NamedUpload(WikiImageDto image, String fileName) {}
+    public record Download(byte[] data, String fileName) {}
+
+    private WikiImageDto store(WikiEntry entry, byte[] data, String caption, String name) {
         if (caption != null && caption.length() > 255)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Caption exceeds 255 characters");
         byte[] webpBytes = WebpImages.convert(data, MAX_BYTES);
         WikiImage image = new WikiImage();
         image.setEntry(entry);
-        image.setData(webpBytes);
+        image.setData(name == null ? webpBytes : WikiImageName.append(webpBytes, name, MAX_BYTES));
         image.setCaption(caption);
         image.setSortOrder(entry.getImages().size());
         WikiImage saved = imageRepository.save(image);
@@ -63,20 +71,20 @@ public class WikiImageService {
     }
 
     @Transactional(readOnly = true)
-    public byte[] getImageData(Integer imageId, Authentication auth) {
+    public Download getImageData(Integer imageId, Authentication auth) {
         WikiImage image = imageRepository.findById(imageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Image not found: " + imageId));
         WikiEntry entry = image.getEntry();
         checker.requireRead(entry.getWorld(), auth);
-        return image.getData();
+        return new Download(image.getData(), WikiImageName.read(image.getData()));
     }
 
     @Transactional
     public WikiImageDto update(Integer imageId, UpdateWikiImageRequest req,
-                               Integer currentUserId, boolean isAdmin) {
+                               Authentication auth) {
         WikiImage image = imageRepository.findById(imageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Image not found: " + imageId));
-        checkOwnership(image.getEntry(), currentUserId, isAdmin);
+        checkOwnership(image.getEntry(), auth);
         if (req.getCaption() != null) image.setCaption(req.getCaption());
         if (req.getSortOrder() != null) image.setSortOrder(req.getSortOrder());
         WikiImage saved = imageRepository.save(image);
@@ -84,15 +92,17 @@ public class WikiImageService {
     }
 
     @Transactional
-    public void delete(Integer imageId, Integer currentUserId, boolean isAdmin) {
+    public void delete(Integer imageId, Authentication auth) {
         WikiImage image = imageRepository.findById(imageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Image not found: " + imageId));
-        checkOwnership(image.getEntry(), currentUserId, isAdmin);
+        checkOwnership(image.getEntry(), auth);
         imageRepository.delete(image);
     }
 
-    private void checkOwnership(WikiEntry entry, Integer currentUserId, boolean isAdmin) {
-        if (isAdmin) return;
+    private void checkOwnership(WikiEntry entry, Authentication auth) {
+        checker.requireEdit(entry.getWorld(), auth);
+        if (WorldPermissionChecker.isAdmin(auth)) return;
+        Integer currentUserId = WorldPermissionChecker.resolveUserId(auth);
         if (entry.getCreatedBy() == null || !entry.getCreatedBy().getId().equals(currentUserId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your wiki entry");
         }
@@ -103,8 +113,7 @@ public class WikiImageService {
         if (userId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         WikiEntry entry = entryRepository.findById(entryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Wiki entry not found: " + entryId));
-        checker.requireEdit(entry.getWorld(), auth);
-        checkOwnership(entry, userId, WorldPermissionChecker.isAdmin(auth));
+        checkOwnership(entry, auth);
         return entry;
     }
 }

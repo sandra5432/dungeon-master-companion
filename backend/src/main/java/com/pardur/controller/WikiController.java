@@ -4,7 +4,6 @@ import com.pardur.dto.request.CreateWikiEntryRequest;
 import com.pardur.dto.request.UpdateWikiEntryRequest;
 import com.pardur.dto.request.UpdateWikiImageRequest;
 import com.pardur.dto.response.*;
-import com.pardur.security.PardurUserDetails;
 import com.pardur.service.WikiImageService;
 import com.pardur.service.WikiService;
 import jakarta.validation.Valid;
@@ -116,26 +115,23 @@ public class WikiController {
 
     @GetMapping(value = "/images/{imageId}")
     public ResponseEntity<byte[]> getImage(@PathVariable Integer imageId, Authentication auth) {
-        byte[] data = imageService.getImageData(imageId, auth);
-        return ResponseEntity.ok()
-                .contentType(MediaType.valueOf("image/webp"))
-                .body(data);
+        var image = imageService.getImageData(imageId, auth);
+        var response = ResponseEntity.ok().contentType(MediaType.valueOf("image/webp"));
+        if (image.fileName() != null)
+            response.header("Content-Disposition", "inline; filename=\"" + image.fileName() + "\"");
+        return response.body(image.data());
     }
 
     @PutMapping("/images/{imageId}")
     public ResponseEntity<WikiImageDto> updateImage(@PathVariable Integer imageId,
-                                                     @RequestBody UpdateWikiImageRequest req,
+                                                     @Valid @RequestBody UpdateWikiImageRequest req,
                                                      Authentication auth) {
-        PardurUserDetails user = (PardurUserDetails) auth.getPrincipal();
-        boolean isAdmin = "ADMIN".equals(user.getRole());
-        return ResponseEntity.ok(imageService.update(imageId, req, user.getUserId(), isAdmin));
+        return ResponseEntity.ok(imageService.update(imageId, req, auth));
     }
 
     @DeleteMapping("/images/{imageId}")
     public ResponseEntity<Void> deleteImage(@PathVariable Integer imageId, Authentication auth) {
-        PardurUserDetails user = (PardurUserDetails) auth.getPrincipal();
-        boolean isAdmin = "ADMIN".equals(user.getRole());
-        imageService.delete(imageId, user.getUserId(), isAdmin);
+        imageService.delete(imageId, auth);
         return ResponseEntity.noContent().build();
     }
 

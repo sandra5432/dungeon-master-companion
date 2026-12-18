@@ -129,7 +129,7 @@ class McpOAuthIntegrationTest {
         String refresh = tokens.get("refresh_token").asText();
         mvc.perform(proxy(post("/mcp")).header("Authorization", "Bearer " + token)
                         .contentType("application/json").content("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))
-                                .andExpect(status().isOk()).andExpect(jsonPath("$.result.tools.length()").value(6));
+                                .andExpect(status().isOk()).andExpect(jsonPath("$.result.tools.length()").value(7));
         mvc.perform(proxy(post("/oauth2/token")).contentType("application/x-www-form-urlencoded")
                 .param("grant_type", "refresh_token").param("client_id", clientId)
                 .param("client_secret", clientSecret).param("refresh_token", refresh)
@@ -169,6 +169,25 @@ class McpOAuthIntegrationTest {
     }
 
     @Test
+    void removingGrantInvalidatesBothLookups() {
+        User u = user(true);
+        var client = clients.findByClientId(McpOAuthConfig.CLIENT_ID);
+        var now = Instant.now();
+        String token = UUID.randomUUID().toString();
+        var grant = OAuth2Authorization.withRegisteredClient(client).principalName(u.getUsername())
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .authorizedScopes(Set.of(McpTransport.SCOPE))
+                .accessToken(new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, token,
+                        now, now.plusSeconds(60), Set.of(McpTransport.SCOPE))).build();
+        grants.save(grant);
+        var stored = grants.findById(grant.getId());
+        org.assertj.core.api.Assertions.assertThat(stored).isNotNull();
+        grants.remove(stored);
+        org.assertj.core.api.Assertions.assertThat(grants.findById(grant.getId())).isNull();
+        org.assertj.core.api.Assertions.assertThat(grants.findByToken(token, null)).isNull();
+    }
+
+    @Test
     void oauthAccessIsRevokedAndNormalLoginKeepsWorking() throws Exception {
         User u = user(true);
         var client = clients.findByClientId(McpOAuthConfig.CLIENT_ID);
@@ -182,7 +201,7 @@ class McpOAuthIntegrationTest {
         var rpc = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}";
         mvc.perform(proxy(post("/mcp")).header("Authorization", "Bearer " + token)
                 .contentType("application/json").content(rpc))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.result.tools.length()").value(6));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.tools.length()").value(7));
         var off = new UpdateUserRequest();
         off.setMcpEnabled(false);
         userService.updateUser(u.getId(), off);
@@ -192,6 +211,38 @@ class McpOAuthIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.loggedIn").value(true));
         off.setMcpEnabled(true);
         userService.updateUser(u.getId(), off);
+        mvc.perform(proxy(post("/mcp")).header("Authorization", "Bearer " + token)
+                .contentType("application/json").content(rpc)).andExpect(status().isUnauthorized());
+    }
+
+    // AL-E1-005
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"change","reset","delete"})
+    void previousAccessAfterAccountChange(String action) throws Exception {
+        User u = user(true);
+        var client = clients.findByClientId(McpOAuthConfig.CLIENT_ID);
+        String token = UUID.randomUUID().toString() + UUID.randomUUID();
+        var now = Instant.now();
+        grants.save(OAuth2Authorization.withRegisteredClient(client).principalName(u.getUsername())
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .authorizedScopes(Set.of(McpTransport.SCOPE))
+                .accessToken(new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, token,
+                        now, now.plusSeconds(60), Set.of(McpTransport.SCOPE))).build());
+        var rpc = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}";
+        mvc.perform(proxy(post("/mcp")).header("Authorization", "Bearer " + token)
+                .contentType("application/json").content(rpc))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.tools.length()").value(7));
+
+        switch (action) {
+            case "change" -> userService.changePassword(u.getId(),"test-only","changed-test-only");
+            case "reset" -> {
+                var reset = new UpdateUserRequest();
+                reset.setResetPassword(true);
+                userService.updateUser(u.getId(),reset);
+            }
+            case "delete" -> userService.deleteUser(u.getId(),user(false).getId());
+            default -> throw new AssertionError(action);
+        }
         mvc.perform(proxy(post("/mcp")).header("Authorization", "Bearer " + token)
                 .contentType("application/json").content(rpc)).andExpect(status().isUnauthorized());
     }

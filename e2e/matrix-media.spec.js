@@ -1,0 +1,152 @@
+const {test, expect} = require('./matrix');
+const png='iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAADElEQVR4XmNgIB0AAAA0AAGPmztyAAAAAElFTkSuQmCC';
+const file=name=>({name,mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+
+test('AL-B2-002 AL-B2-004 AL-B2-009 AL-B2-011 AL-B2-012 AL-B2-013 wiki editor, gallery and filters',async ({page,lab})=>{
+  const {add,prefix,api,login,open}=lab;
+  const w=await add('worlds',{name:prefix});
+  for(const type of ['PERSON','LOCATION']) await api('POST','wiki',{worldId:w.id,type,title:prefix+type,body:'Linked'});
+  await login();
+  await open(w,'wiki');
+  await page.click('.wiki-new-btn');
+  await page.fill('#wiki-ed-title',prefix+'TERM');
+  await page.selectOption('#wiki-ed-type','TERM');
+  const body=page.locator('#wiki-ed-body');
+  await body.fill('Bold '+prefix+'PERSON');
+  await body.evaluate(el=>el.setSelectionRange(0,4));
+  await page.click('#wiki-toolbar [title=Fett]');
+  await expect(body).toHaveValue('**Bold** '+prefix+'PERSON');
+  const dt=await page.evaluateHandle(encoded=>{
+    const data=new DataTransfer();
+    for(const n of ['one','two']) data.items.add(new File([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],n+'.png',{type:'image/png'}));
+    return data;
+  },png);
+  await page.dispatchEvent('#wiki-img-area','drop',{dataTransfer:dt});
+  const captions=page.locator('.wiki-img-preview-item input');
+  await captions.first().fill('First');
+  await captions.last().fill('Second');
+  await page.click('#wiki-editor-panel button:has-text("Speichern")');
+  const article=page.locator('#wiki-article-content');
+  await expect(article.locator('img')).toHaveCount(2);
+  await open(w,'wiki');
+  const list=page.locator('#wiki-recent-list');
+  await list.getByText(prefix+'TERM').first().click();
+  await expect(article.locator('.wiki-type-term').first()).toBeVisible();
+  await expect(article.locator('strong,b').filter({hasText:'Bold'}).first()).toBeVisible();
+  await expect(article.locator('.wiki-inline-link').first()).toHaveText(prefix+'PERSON');
+  await expect(article.locator('figcaption')).toHaveText(['First','Second']);
+  await article.locator('img').first().click();
+  await expect(page.locator('#img-lightbox')).toBeVisible();
+  await page.click('.lightbox-close');
+  await expect(page.locator('#img-lightbox')).toBeHidden();
+  await open(w,'wiki');
+  await expect(list).toContainText(prefix+'LOCATION');
+  await page.click('#wiki-filter-toggle');
+  for(const type of ['PERSON','TERM']) await page.check('#wiki-filter-panel input[value='+type+']');
+  await expect(list).not.toContainText(prefix+'LOCATION');
+  for(const type of ['PERSON','TERM']) await expect(list).toContainText(prefix+type);
+});
+
+test('AL-B3-001 AL-B3-002 AL-B3-004 AL-B3-005 AL-B3-007 AL-B3-011 AL-B-006 map interactions', async ({page,lab})=>{
+  const {add,prefix,api,login,open}=lab;
+  const symbol=await add('poi-types',{name:prefix,icon:'Q',shape:'ICON'});
+  const circle=await add('poi-types',{name:prefix+'circle',icon:'O',shape:'CIRCLE'});
+  const text=await add('poi-types',{name:prefix+'text',icon:'T',shape:'TEXT'});
+  const w=await add('worlds',{name:prefix,guestCanRead:true,guestCanEdit:true,guestCanDelete:true});
+  const other=await add('worlds',{name:prefix+'other'});
+  const path='worlds/'+w.id+'/map/';
+  for(const world of [other,w]) await api('POST','wiki',{worldId:world.id,type:'TERM',title:'Unique'+prefix,body:'World '+world.id});
+  await api('POST',path+'pois',{poiTypeId:circle.id,xPct:.35,yPct:.4});
+  const guest=await api('POST',path+'pois',{poiTypeId:symbol.id,xPct:.1,yPct:.1},{});
+  expect(guest.createdByUserId).toBeNull();
+  await api('DELETE',path+'pois/'+guest.id,undefined,{},204);
+  const pin=await api('POST',path+'pois',{poiTypeId:symbol.id,xPct:.5,yPct:.5,gesinnung:'HOSTILE',label:'Marker'});
+  await api('DELETE',path+'pois/'+pin.id,undefined,{},403);
+  await api('POST',path+'pois',{poiTypeId:text.id,xPct:.5,yPct:.65,label:'Unique'+prefix,textBold:true,textItalic:true,textSize:20});
+  await login();
+  const upload=await page.request.post('/api/'+path+'background',{multipart:{file:file('map.png')}});
+  expect(upload.ok()).toBeTruthy();
+  await open(w,'map');
+  await expect(page.locator('#map-bg-img')).toHaveJSProperty('naturalWidth',4);
+  await expect(page.locator('.map-poi-pin svg circle')).toBeVisible();
+  const marker=page.locator('.map-poi.poi-hostile');
+  await expect(marker.locator('.map-poi-pin')).toContainText('Q');
+  const label=page.locator('.map-poi [data-wiki-id]');
+  await expect(label).toHaveCSS('font-weight','700');
+  await expect(label).toHaveCSS('font-style','italic');
+  await expect(label).toHaveCSS('font-size','20px');
+  const vp=page.locator('#map-viewport');
+  const box=await marker.boundingBox();
+  const drag=async (x,y,button,dx)=>{
+    await page.mouse.move(x,y);
+    await page.mouse.down({button});
+    await page.mouse.move(x+dx,y,{steps:10});
+    await page.mouse.up({button});
+  };
+  await drag(box.x-110,box.y,'right',40);
+  await expect(vp).toHaveCSS('transform',/matrix\(1, 0, 0, 1, 40, 0\)/);
+  await page.evaluate(()=>setMapZoom(2));
+  const start=await marker.boundingBox();
+  const saved=page.waitForResponse(r=>r.url().endsWith('/pois/'+pin.id)&&r.request().method()==='PUT');
+  await drag(start.x+start.width/2,start.y+5,'left',60);
+  expect((await saved).ok()).toBeTruthy();
+  await open(w,'map');
+  await expect(page.locator('#map-bg-img')).toHaveJSProperty('naturalWidth',4);
+  await expect(marker).toBeVisible();
+  await expect.poll(async()=>Math.round((await marker.boundingBox())?.x-box.x)).toBeCloseTo(30,0);
+  await label.click();
+  await expect(page.locator('#wiki-article-content')).toContainText('World '+w.id);
+});
+
+test('AL-B3-008 AL-B3-010 two cells after changing miles per cell',async ({page,lab})=>{
+  const w=await lab.add('worlds',{name:lab.prefix,milesPerCell:5});
+  await lab.login();
+  const response=await page.request.post('/api/worlds/'+w.id+'/map/background',{multipart:{file:file('grid.png')}});
+  expect(response.ok()).toBeTruthy();
+  for(const miles of [5,8]) {
+    if(miles!==5) await lab.api('PUT','worlds/'+w.id,{name:w.name,milesPerCell:miles});
+    await lab.open(w,'map');
+    await expect(page.locator('#map-bg-img')).toHaveJSProperty('naturalWidth',4);
+    await page.click('#map-tool-ruler');
+    const box=await page.locator('#map-canvas-wrap').boundingBox();
+    const x=Math.floor(box.width/2);
+    for(const offset of [0,88]) await page.mouse.click(box.x+x+offset,box.y+100);
+    const line=page.locator('#map-ruler-svg line');
+    await expect(line).toHaveCount(1);
+    expect(Math.abs(Number(await line.getAttribute('x1'))-x)).toBeLessThan(1);
+    expect(Math.abs(Number(await line.getAttribute('x2'))-x-88)).toBeLessThan(1);
+    const distance=page.locator('#map-ruler-svg text');
+    await expect(distance).toHaveText(/^\d+(?:\.\d+)? Meilen$/);
+    expect(parseFloat(await distance.textContent())).toBe(2*miles);
+  }
+});
+
+test('AL-D5-003 AL-D5-004 partial upload and replacement thumbnail',async ({page,lab})=>{
+  await lab.login();
+  await page.click('#nav-ideas');
+  await page.click('#ideas-add-btn');
+  await page.fill('#idea-f-title',lab.prefix);
+  await page.setInputFiles('#idea-f-images',[file('first.png'),{...file('broken.png'),buffer:Buffer.from('bad')},file('last.png')]);
+  await expect(page.locator('.ideas-modal-img-thumb')).toHaveCount(3);
+  // Chromium reports the intentional HTTP 400 for the corrupt middle file.
+  lab.expectedErrors.push(m=>m.text().includes('status of 400') && /\/api\/ideas\/\d+\/images$/.test(m.location().url));
+  const uploads=[];
+  page.on('response', r=>{
+    if(r.request().method()==='POST' && /\/api\/ideas\/\d+\/images$/.test(r.url())) uploads.push(r.status());
+  });
+  const messages=[];
+  page.on('dialog',async d=>{messages.push(d.message());await d.accept()});
+  const created=page.waitForResponse(r=>r.url().endsWith('/api/ideas')&&r.request().method()==='POST');
+  await page.click('[onclick="saveIdeaModal()"]');
+  const id=(await (await created).json()).id;
+  lab.cleanup.push('ideas/'+id);
+  await expect.poll(()=>messages.join(' ')).toContain('broken.png');
+  expect(uploads).toEqual([201,400,201]);
+  const images=await lab.api('GET','ideas/'+id+'/images');
+  expect(images).toHaveLength(2);
+  const card=page.locator('#ideas-cards-draft .icard[data-id="'+id+'"]');
+  await expect(card.locator('.icard-thumb')).toHaveAttribute('src','/api/ideas/'+id+'/images/'+images[0].id+'/data');
+  if(!await page.locator('.idp-image-thumb').first().isVisible()) await card.click();
+  await page.locator('.idp-image-delete-btn').first().click();
+  await expect(card.locator('.icard-thumb')).toHaveAttribute('src','/api/ideas/'+id+'/images/'+images[1].id+'/data');
+});

@@ -14,9 +14,9 @@ test.describe('Guest event creation — Pardur (guestCanEdit=true)', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
     // Wait for worlds to load and Pardur tab to appear
-    await expect(page.getByRole('button', { name: /Pardur/i })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('button', { name: 'Pardur', exact: true })).toBeVisible({ timeout: 5000 });
     // Select Pardur (may already be selected, click to be sure)
-    await page.getByRole('button', { name: /Pardur/i }).first().click();
+    await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
     // Switch to timeline section
     await page.getByRole('button', { name: /Chronik/i }).click();
   });

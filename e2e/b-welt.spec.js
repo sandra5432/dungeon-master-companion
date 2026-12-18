@@ -23,12 +23,12 @@ test.describe('AL-B-001/002 — Worlds navigation', () => {
 
   test('world buttons are visible in the nav bar', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('button', { name: /Pardur/i })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('button', { name: 'Pardur', exact: true })).toBeVisible({ timeout: 5000 });
   });
 
   test('clicking a world button makes its section tabs visible', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /Pardur/i }).first().click();
+    await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
     await expect(page.locator('#section-tabs')).toBeVisible({ timeout: 5000 });
   });
 
@@ -51,7 +51,7 @@ test.describe('AL-B-003 — Section tab navigation', () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /Pardur/i }).first().click();
+    await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
     await expect(page.locator('#section-tabs')).toBeVisible({ timeout: 5000 });
   });
 
@@ -84,8 +84,8 @@ test.describe('AL-B-004 — Guest read access (configurable)', () => {
 
   test('guest can see Pardur content when guestCanRead=true', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('button', { name: /Pardur/i })).toBeVisible({ timeout: 5000 });
-    await page.getByRole('button', { name: /Pardur/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Pardur', exact: true })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
     await page.locator('#tab-timeline').click();
     await expect(page.locator('#timeline')).toBeVisible({ timeout: 5000 });
   });
@@ -97,7 +97,7 @@ test.describe('AL-B-004 — Guest read access (configurable)', () => {
     });
     try {
       await page.goto('/');
-      await expect(page.getByRole('button', { name: /Pardur/i })).toBeHidden({ timeout: 5000 });
+      await expect(page.getByRole('button', { name: 'Pardur', exact: true })).toBeHidden({ timeout: 5000 });
     } finally {
       await setWorldPermissions(apiCtx, 1, {
         guestCanRead: true, guestCanEdit: true, guestCanDelete: true,
@@ -114,7 +114,7 @@ test.describe('AL-B-005 — Guest write access (configurable)', () => {
 
   test('guest sees "Seil anklicken" hint when guestCanEdit=true (Pardur)', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /Pardur/i }).first().click();
+    await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
     await page.locator('#tab-timeline').click();
     await expect(page.locator('#tl-hint')).toBeVisible({ timeout: 5000 });
   });
@@ -126,7 +126,7 @@ test.describe('AL-B-005 — Guest write access (configurable)', () => {
     });
     try {
       await page.goto('/');
-      await page.getByRole('button', { name: /Pardur/i }).first().click();
+      await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
       await page.locator('#tab-timeline').click();
       await expect(page.locator('#tl-hint')).toBeHidden({ timeout: 5000 });
     } finally {
@@ -164,7 +164,7 @@ test.describe('AL-B-006 — Guest delete access (configurable)', () => {
     });
 
     await page.goto('/');
-    await page.getByRole('button', { name: /Pardur/i }).first().click();
+    await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
     await page.locator('#tab-timeline').click();
     await page.locator('.event-card').filter({ hasText: title }).click();
     await expect(page.locator('#detail-panel')).toBeVisible({ timeout: 3000 });
@@ -193,7 +193,7 @@ test.describe('AL-B-006 — Guest delete access (configurable)', () => {
     });
     try {
       await page.goto('/');
-      await page.getByRole('button', { name: /Pardur/i }).first().click();
+      await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
       await page.locator('#tab-timeline').click();
       await page.locator('.event-card').filter({ hasText: title }).click();
       await expect(page.locator('#detail-panel')).toBeVisible({ timeout: 3000 });
@@ -215,7 +215,7 @@ test.describe('AL-B-007/008/009 — User write/edit/delete access (configurable)
   test('logged-in user can write when userCanEdit=true (default)', async ({ page }) => {
     await page.goto('/');
     await loginAsUser(page);
-    await page.getByRole('button', { name: /Pardur/i }).first().click();
+    await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
     await page.locator('#tab-timeline').click();
     await expect(page.locator('#tl-hint')).toBeVisible({ timeout: 5000 });
   });
@@ -228,7 +228,7 @@ test.describe('AL-B-007/008/009 — User write/edit/delete access (configurable)
     try {
       await page.goto('/');
       await loginAsUser(page);
-      await page.getByRole('button', { name: /Pardur/i }).first().click();
+      await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
       await page.locator('#tab-timeline').click();
       await expect(page.locator('#tl-hint')).toBeHidden({ timeout: 5000 });
     } finally {
@@ -1416,7 +1416,7 @@ test.describe('AL-B3-006 — POI löschen', () => {
     });
     try {
       await page.goto('/');
-      await page.getByRole('button', { name: /Pardur/i }).first().click();
+      await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
       await page.locator('#tab-map').click();
       await expect(page.locator('#map-viewport')).toBeVisible({ timeout: 5000 });
       await page.locator('#map-tool-edit').click();
@@ -1511,9 +1511,9 @@ test.describe('AL-B3-009 — Kartenhintergrund hochladen', () => {
 
 });
 
-// ── AL-B3-010: Kartenhintergrund skalieren ────────────────────────────────────
+// ── AL-B3-012: Kartenhintergrund skalieren ────────────────────────────────────
 
-test.describe('AL-B3-010 — Kartenhintergrund skalieren', () => {
+test.describe('AL-B3-012 — Kartenhintergrund skalieren', () => {
 
   test('scale slider is visible for admin', async ({ page }) => {
     await page.goto('/');

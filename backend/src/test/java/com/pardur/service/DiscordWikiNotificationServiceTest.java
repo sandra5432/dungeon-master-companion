@@ -30,6 +30,31 @@ class DiscordWikiNotificationServiceTest {
     }
 
     @Test
+    void sendsOnlyAfterCommitWithoutEnablingMentions() throws Exception {
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        var received = new java.util.concurrent.atomic.AtomicReference<byte[]>();
+        server.createContext("/hook", exchange -> {
+            try (exchange) {
+                received.set(exchange.getRequestBody().readAllBytes());
+                exchange.sendResponseHeaders(204,-1);
+            }
+        });
+        server.start();
+        try {
+            world.setDiscordWikiCreate(true);
+            var mapper = new ObjectMapper();
+            var local = new DiscordWikiNotificationService(mapper,
+                    "http://127.0.0.1:"+server.getAddress().getPort()+"/hook","https://example.invalid");
+            local.notifyAfterCommit(entry,true);
+            assertThat(received.get()).isNull();
+            TransactionSynchronizationManager.getSynchronizations().getFirst().afterCommit();
+            var body = mapper.readTree(received.get());
+            assertThat(body.required("content").asText()).contains("Seepferdchen", "Pardur");
+            assertThat(body.required("allowed_mentions").required("parse").isEmpty()).isTrue();
+        } finally { server.stop(0); }
+    }
+
+    @Test
     void defaultsOff() {
         service.notifyAfterCommit(entry, true);
         service.notifyAfterCommit(entry, false);

@@ -41,10 +41,14 @@ async function setGuestPermissions(apiCtx, worldId, { canRead, canEdit, canDelet
 
 async function seedPoi(apiCtx, worldId) {
   const res = await apiCtx.post(`/api/worlds/${worldId}/map/pois`, {
-    headers: { 'Content-Type': 'application/json' },
+    // Do not inherit the administrator session used to set permissions.
+    headers: { 'Content-Type': 'application/json', Cookie: '' },
     data: { poiTypeId: 1, xPct: 30.0, yPct: 30.0 },
   });
-  return await res.json();
+  expect(res.ok()).toBeTruthy();
+  const marker = await res.json();
+  expect(marker.createdByUserId).toBeNull();
+  return marker;
 }
 
 test.describe('Guest POI delete button — permission-gated', () => {
@@ -56,8 +60,8 @@ test.describe('Guest POI delete button — permission-gated', () => {
 
     // Navigate as guest to Pardur map
     await page.goto('/');
-    await expect(page.getByRole('button', { name: /Pardur/i })).toBeVisible({ timeout: 5000 });
-    await page.getByRole('button', { name: /Pardur/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Pardur', exact: true })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
     await page.locator('#tab-map').click();
     await expect(page.locator('#map-viewport')).toBeVisible({ timeout: 5000 });
 
@@ -76,8 +80,8 @@ test.describe('Guest POI delete button — permission-gated', () => {
     const poi = await seedPoi(apiCtx, 1);
 
     await page.goto('/');
-    await expect(page.getByRole('button', { name: /Pardur/i })).toBeVisible({ timeout: 5000 });
-    await page.getByRole('button', { name: /Pardur/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Pardur', exact: true })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
     await page.locator('#tab-map').click();
     await expect(page.locator('#map-viewport')).toBeVisible({ timeout: 5000 });
 

@@ -117,9 +117,9 @@ test.describe('AL-G-003 — Dark/Light Mode umschalten', () => {
 
 });
 
-// ── AL-G-004: Eingeloggt bleiben ──────────────────────────────────────────────
+// ── AL-G-006: Eingeloggt bleiben ──────────────────────────────────────────────
 
-test.describe('AL-G-004 — Eingeloggt bleiben', () => {
+test.describe('AL-G-006 — Eingeloggt bleiben', () => {
 
   test('"Eingeloggt bleiben" checkbox is visible in login modal', async ({ page }) => {
     await page.goto('/');

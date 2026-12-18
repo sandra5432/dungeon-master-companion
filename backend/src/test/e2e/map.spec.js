@@ -206,9 +206,9 @@ test.describe('AL-B3-008 — Distanz-Lineal', () => {
 
 });
 
-// ── AL-B3-010: Kartenhintergrund skalieren ────────────────────────────────────
+// ── AL-B3-012: Kartenhintergrund skalieren ────────────────────────────────────
 
-test.describe('AL-B3-010 — Kartenhintergrund skalieren', () => {
+test.describe('AL-B3-012 — Kartenhintergrund skalieren', () => {
 
   test('scale slider is visible for admin', async ({ page }) => {
     await page.goto('/');

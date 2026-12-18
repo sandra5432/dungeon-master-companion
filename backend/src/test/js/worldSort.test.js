@@ -16,16 +16,7 @@
 
 const assert = require('assert/strict');
 
-// ── comparator (mirrors the implementation in app.js) ────────────────────────
-
-function worldComparator(a, b) {
-  const seqA = a.sortOrder || 0;
-  const seqB = b.sortOrder || 0;
-  const pa = seqA === 0 ? Infinity : seqA;
-  const pb = seqB === 0 ? Infinity : seqB;
-  if (pa !== pb) return pa - pb;
-  return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
-}
+const {worldComparator, parseSeq} = require('./worldRuntime.cjs');
 
 function sort(worlds) {
   return [...worlds].sort(worldComparator).map(w => w.name);
@@ -111,11 +102,7 @@ test('empty list returns empty', () => {
  * Converts the raw string value from the fw-seq input into a sortOrder integer.
  * Blank or "0" both mean no sequence (returns 0); any positive integer is used as-is.
  */
-function parseSeq(raw) {
-  const seqRaw = raw.trim();
-  const seqVal = parseInt(seqRaw, 10);
-  return seqRaw !== '' && seqVal > 0 ? seqVal : 0;
-}
+
 
 console.log('\nSequence input parsing');
 

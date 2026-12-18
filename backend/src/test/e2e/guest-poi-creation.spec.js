@@ -12,8 +12,8 @@ test.describe('Guest POI creation — Pardur (guestCanEdit=true)', () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('button', { name: /Pardur/i })).toBeVisible({ timeout: 5000 });
-    await page.getByRole('button', { name: /Pardur/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Pardur', exact: true })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
     await page.locator('#tab-map').click();
     // Wait for the map viewport to be present
     await expect(page.locator('#map-viewport')).toBeVisible({ timeout: 5000 });

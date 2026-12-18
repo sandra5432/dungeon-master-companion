@@ -26,29 +26,9 @@ function world(id, { guestCanEdit = false, guestCanDelete = false, guestCanRead 
   return { id, guestCanEdit, guestCanDelete, guestCanRead };
 }
 
-// ── canEditActiveWorld (mirrors the helper to be added to app.js) ─────────────
+const {canEditActiveWorld,canDeleteActiveWorld,poiButtonDisabled} = require('./worldRuntime.cjs');
 
-function canEditActiveWorld(state) {
-  if (state.auth.loggedIn) return true;
-  const w = state.worlds.find(w => w.id === state.ui.activeWorldId);
-  return w?.guestCanEdit === true;
-}
-
-// ── canDeleteActiveWorld ──────────────────────────────────────────────────────
-
-function canDeleteActiveWorld(state) {
-  if (state.auth.loggedIn) return true;
-  const w = state.worlds.find(w => w.id === state.ui.activeWorldId);
-  return w?.guestCanDelete === true;
-}
-
-// ── poiButtonDisabled (mirrors renderPoiTypeSidebar disabled logic) ───────────
-
-function poiButtonDisabled(state) {
-  return !canEditActiveWorld(state);
-}
-
-// ── helpers ───────────────────────────────────────────────────────────────────
+// helpers ───────────────────────────────────────────────────────────────────
 
 let passed = 0;
 let failed = 0;
@@ -147,6 +127,14 @@ test('POI buttons disabled for guest when world guestCanEdit=false', () => {
 });
 
 // ── summary ───────────────────────────────────────────────────────────────────
+
+test('ordinary user restrictions and admin override', () => {
+  const state = makeState({loggedIn:true, worlds:[{id:1,userCanEdit:false,userCanDelete:false}]});
+  for (const check of [canEditActiveWorld,canDeleteActiveWorld]) assert.equal(check(state),false);
+  assert.equal(poiButtonDisabled(state),true);
+  state.auth.isAdmin = true;
+  for (const check of [canEditActiveWorld,canDeleteActiveWorld]) assert.equal(check(state),true);
+});
 
 console.log(`\n${passed + failed} tests: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

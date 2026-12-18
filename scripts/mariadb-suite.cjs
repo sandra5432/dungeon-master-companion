@@ -49,17 +49,17 @@ module.exports = async function suite({cwd, root, port, pw, query, prepare, laun
       const options = {...require('../playwright.config.js'),testDir:path.join(root,testDir),
         outputDir:path.join(cwd,db+'-results'),use:{baseURL:'http://127.0.0.1:'+http}};
       fs.writeFileSync(config,'module.exports='+JSON.stringify(options));
-      await run(db,process.execPath,[require.resolve('@playwright/test/cli'),'test','-c',config]);
+      await run(db,process.execPath,[require.resolve('@playwright/test/cli'),'test','-c',config,
+      ...(process.env.PARDUR_DESKTOP_ONLY==='1' ? ['--grep-invert','mobile[.]spec|at 390|AL-MOB-'] : [])]);
     } finally { proc.kill(); }
   }
 
   const results = await Promise.allSettled([
     run('java','powershell.exe',['-NoProfile','-Command','& $env:MAVEN_CMD test; exit $LASTEXITCODE'],backend,{
-      ...settings, SPRING_DATASOURCE_URL:url('integration'), PARDUR_LAB_PORT:String(port),
+      ...settings, PARDUR_WIDGET_BROWSER:'1', SPRING_DATASOURCE_URL:url('integration'), PARDUR_LAB_PORT:String(port),
       PARDUR_LAB_CLEANUP:url('cleanup'), PARDUR_LAB_UPLOAD:url('upload'), MYSQL_PWD:pw
     }),
-    ...['worldSort','worldPermissions'].map(name =>
-      run(name,process.execPath,['backend/src/test/js/'+name+'.test.js'])),
+    run('javascript',process.execPath,['scripts/test-js.cjs']),
     browser('browser','e2e',port+1100),
     browser('legacy','backend/src/test/e2e',port+1101)
   ]);

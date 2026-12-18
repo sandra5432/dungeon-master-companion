@@ -43,8 +43,8 @@ async function loginAsUser(page) {
 async function goToPardurChronik(page) {
   const { expect } = require('@playwright/test');
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /Pardur/i })).toBeVisible({ timeout: 5000 });
-  await page.getByRole('button', { name: /Pardur/i }).first().click();
+  await expect(page.getByRole('button', { name: 'Pardur', exact: true })).toBeVisible({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
   await page.locator('#tab-timeline').click();
   await expect(page.locator('#page-timeline')).toBeVisible({ timeout: 5000 });
 }
@@ -53,8 +53,8 @@ async function goToPardurChronik(page) {
 async function goToPardurWiki(page) {
   const { expect } = require('@playwright/test');
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /Pardur/i })).toBeVisible({ timeout: 5000 });
-  await page.getByRole('button', { name: /Pardur/i }).first().click();
+  await expect(page.getByRole('button', { name: 'Pardur', exact: true })).toBeVisible({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
   await page.locator('#tab-wiki').click();
   await expect(page.locator('#page-wiki')).toBeVisible({ timeout: 5000 });
   await expect(page.locator('#wiki-recent-list')).toBeVisible({ timeout: 5000 });
@@ -64,8 +64,8 @@ async function goToPardurWiki(page) {
 async function goToPardurMap(page) {
   const { expect } = require('@playwright/test');
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /Pardur/i })).toBeVisible({ timeout: 5000 });
-  await page.getByRole('button', { name: /Pardur/i }).first().click();
+  await expect(page.getByRole('button', { name: 'Pardur', exact: true })).toBeVisible({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
   await page.locator('#tab-map').click();
   await expect(page.locator('#map-viewport')).toBeVisible({ timeout: 5000 });
 }
@@ -99,7 +99,7 @@ async function goToIdeasPage(page) {
   const { expect } = require('@playwright/test');
   await page.goto('/');
   await loginAsAdmin(page);
-  await page.getByRole('button', { name: /Pardur/i }).first().click();
+  await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
   await page.locator('#nav-ideas').click();
   await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
 }
@@ -111,7 +111,7 @@ async function goToIdeasPageAsUser(page) {
   const { expect } = require('@playwright/test');
   await page.goto('/');
   await loginAsUser(page);
-  await page.getByRole('button', { name: /Pardur/i }).first().click();
+  await page.getByRole('button', { name: 'Pardur', exact: true }).first().click();
   await page.locator('#nav-ideas').click();
   await expect(page.locator('#page-ideas')).toHaveClass(/active/, { timeout: 5000 });
 }

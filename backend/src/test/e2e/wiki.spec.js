@@ -401,9 +401,9 @@ test.describe('AL-B2-017 — Deep-Link zu Wiki-Eintrag', () => {
 
 });
 
-// ── AL-B2-018: Wiki ZIP Export ────────────────────────────────────────────────
+// ── AL-B-010: Wiki ZIP Export ────────────────────────────────────────────────
 
-test.describe('AL-B2-018 — Wiki als ZIP exportieren', () => {
+test.describe('AL-B-010 — Wiki als ZIP exportieren', () => {
 
   test('GET /api/export/worlds/1/wiki returns a ZIP for admin', async ({ page }) => {
     await page.goto('/');

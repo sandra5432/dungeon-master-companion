@@ -52,9 +52,10 @@ class TimelineEpochServiceTest {
     void getEpochs_returnsEpochsOrderedByStartPosition() {
         TimelineEpoch ep = buildEpoch(1, world, "Test", "#c8a84b",
                                       new BigDecimal("500"), new BigDecimal("1500"));
+        when(worldRepository.findById(1)).thenReturn(Optional.of(world));
         when(epochRepository.findAllByWorldIdOrderByStartPositionAsc(1)).thenReturn(List.of(ep));
 
-        List<EpochDto> result = service.getEpochs(1);
+        List<EpochDto> result = service.getEpochs(1, null);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).label).isEqualTo("Test");
@@ -142,7 +143,7 @@ class TimelineEpochServiceTest {
         TimelineEpoch ep = buildEpoch(5, world, "Del", "#c8a84b", BigDecimal.ONE, BigDecimal.TEN);
         when(epochRepository.findById(5)).thenReturn(Optional.of(ep));
 
-        service.deleteEpoch(1, 5);
+        service.deleteEpoch(1, 5, null);
 
         verify(epochRepository).delete(ep);
     }
@@ -153,7 +154,7 @@ class TimelineEpochServiceTest {
         TimelineEpoch ep = buildEpoch(5, other, "Other", "#c8a84b", BigDecimal.ONE, BigDecimal.TEN);
         when(epochRepository.findById(5)).thenReturn(Optional.of(ep));
 
-        assertThatThrownBy(() -> service.deleteEpoch(1, 5))
+        assertThatThrownBy(() -> service.deleteEpoch(1, 5, null))
             .isInstanceOf(ResourceNotFoundException.class);
     }
 

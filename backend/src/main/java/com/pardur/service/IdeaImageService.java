@@ -49,7 +49,7 @@ public class IdeaImageService {
     @Transactional(readOnly = true)
     public List<IdeaImageDto> listImages(Integer ideaId, Authentication auth) {
         requireIdea(ideaId);
-        return imageRepository.findAllByIdeaIdOrderByCreatedAtAsc(ideaId)
+        return imageRepository.findAllByIdeaIdOrderByCreatedAtAscIdAsc(ideaId)
                 .stream().map(this::toDto).toList();
     }
 

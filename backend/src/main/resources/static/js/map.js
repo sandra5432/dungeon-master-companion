@@ -268,23 +268,20 @@ function getImageBoundsInViewport() {
   return ib;
 }
 
-/**
- * Converts screen coordinates to map percentage position relative to the image,
- * accounting for zoom, pan, and object-fit:contain letterboxing.
- * @param {number} clientX
- * @param {number} clientY
- * @returns {{ xPct: number, yPct: number }}
- */
+/** Undo pan and zoom. The grid and the ruler SVG both fill the viewport. */
+function screenToGridPct(clientX, clientY) {
+  const rect = document.getElementById('map-canvas-wrap').getBoundingClientRect();
+  return {
+    xPct: 0.5 + (clientX - rect.left - rect.width / 2 - state.map.panX) / (rect.width * state.map.zoom),
+    yPct: 0.5 + (clientY - rect.top - rect.height / 2 - state.map.panY) / (rect.height * state.map.zoom)
+  };
+}
+
+/** POIs are stored relative to the image, excluding the margins from object-fit:contain. */
 function screenToMapPct(clientX, clientY) {
-  const wrap = document.getElementById('map-canvas-wrap');
-  if (!wrap) return { xPct: 0, yPct: 0 };
-  const rect   = wrap.getBoundingClientRect();
-  const ib     = getImageBoundsInViewport();
-  const cxFrac = 0.5 + (clientX - rect.left - rect.width  / 2 - state.map.panX) / (rect.width  * state.map.zoom);
-  const cyFrac = 0.5 + (clientY - rect.top  - rect.height / 2 - state.map.panY) / (rect.height * state.map.zoom);
-  const result = { xPct: (cxFrac - ib.x) / ib.w, yPct: (cyFrac - ib.y) / ib.h };
-  console.debug('[screenToMapPct] click=(%o,%o) rect=%ox%o zoom=%o pan=(%o,%o) cFrac=(%o,%o) →', clientX, clientY, rect.width, rect.height, state.map.zoom, state.map.panX, state.map.panY, cxFrac, cyFrac, result);
-  return result;
+  const grid = screenToGridPct(clientX, clientY);
+  const ib = getImageBoundsInViewport();
+  return { xPct: (grid.xPct - ib.x) / ib.w, yPct: (grid.yPct - ib.y) / ib.h };
 }
 
 function buildPoiElement(poi) {
@@ -387,11 +384,11 @@ function bindMapCanvasEvents() {
   // Left-click: ruler or POI placement, using zoom/pan-aware coordinate conversion
   wrap.addEventListener('click', e => {
     if (e.target.closest('.map-poi')) return;
-    const { xPct, yPct } = screenToMapPct(e.clientX, e.clientY);
-
     if (state.map.activeTool === 'ruler') {
+      const { xPct, yPct } = screenToGridPct(e.clientX, e.clientY);
       handleRulerClick(xPct, yPct);
     } else if (state.map.activeTool.startsWith('place-')) {
+      const { xPct, yPct } = screenToMapPct(e.clientX, e.clientY);
       if (!isFinite(xPct) || !isFinite(yPct)) return;
       state.map.pendingX = xPct;
       state.map.pendingY = yPct;
@@ -547,7 +544,7 @@ function openPoiDialog(poiId) {
       if (italicInp) italicInp.checked = poi.textItalic ?? false;
       if (sizeInp)   sizeInp.value   = poi.textSize   ?? 14;
     }
-    const canDelete = state.auth.isAdmin || canDeleteActiveWorld();
+    const canDelete = state.auth.isAdmin || (poi.createdByUserId === state.auth.userId && canDeleteActiveWorld());
     if (delBtn) delBtn.style.display = canDelete ? '' : 'none';
   } else {
     const typeId = parseInt(state.map.activeTool.split('-')[1], 10);

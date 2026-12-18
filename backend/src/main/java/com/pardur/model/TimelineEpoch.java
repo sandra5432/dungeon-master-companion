@@ -18,6 +18,7 @@ public class TimelineEpoch {
     private Integer id;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @org.hibernate.annotations.OnDelete(action = org.hibernate.annotations.OnDeleteAction.CASCADE)
     @JoinColumn(name = "world_id", nullable = false)
     private World world;
 

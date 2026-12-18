@@ -135,7 +135,8 @@ public class MapController {
     }
 
     @GetMapping("/api/worlds/{worldId}/map/background")
-    public ResponseEntity<byte[]> getBackground(@PathVariable Integer worldId) {
+    public ResponseEntity<byte[]> getBackground(@PathVariable Integer worldId, Authentication auth) {
+        poiService.requireMapRead(worldId, auth);
         MapBackground bg = bgRepo.findById(worldId)
                 .orElseThrow(() -> new ResourceNotFoundException("No background for world: " + worldId));
         return ResponseEntity.ok()

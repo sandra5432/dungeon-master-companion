@@ -413,13 +413,14 @@ function renderIdeaDetail(idea) {
   const dueLbl = idea.dueAt ? `Frist: ${idea.dueAt}` : 'ohne Frist';
   const descHtml = idea.description
     ? `<div class="idp-section-lbl">Beschreibung</div>
-       <div class="md-body">${renderMarkdown(idea.description)}</div>`
+       <div class="md-body">${linkifyWikiTitles(renderMarkdown(idea.description))}</div>`
     : '';
 
   inner.innerHTML = `
     ${isOverdue ? '<div class="idp-overdue">● Frist überschritten</div>' : ''}
     <div class="idp-title">${escHtml(idea.title)}</div>
     <div class="idp-meta">
+        <span id="idp-votes" data-id="${idea.id}">◆ ${idea.voteCount}</span>
       <div class="idp-avatar" style="background:${escHtml(color)}">${escHtml(initials)}</div>
       <span>${escHtml(idea.creatorUsername || '')}</span>
       <span style="opacity:.4">·</span>
@@ -611,13 +612,13 @@ function renderIdeaComments(ideaId, comments) {
             <strong>${escHtml(c.creatorUsername || '')}</strong>
             · <span>${relTime(c.createdAt)}</span>
           </div>
-          <div class="md-body">${renderMarkdown(c.body)}</div>
+          <div class="md-body">${linkifyWikiTitles(renderMarkdown(c.body))}</div>
         </div>
       </div>`;
   }).join('');
 
-  const expanderHtml = hiddenCount > 0
-    ? `<button class="idp-cmt-expander" onclick="ideasExpandComments(${ideaId})">▾ ${hiddenCount} ältere anzeigen</button>`
+  const expanderHtml = comments.length > 2
+    ? `<button class="idp-cmt-expander" onclick="ideasExpandComments(${ideaId})">${hiddenCount ? '▾ ' + hiddenCount + ' ältere anzeigen' : '▴ Weniger anzeigen'}</button>`
     : '';
 
   const composeHtml = state.auth.loggedIn
@@ -639,9 +640,11 @@ function renderIdeaComments(ideaId, comments) {
  */
 async function ideasExpandComments(ideaId) {
   console.debug('[ideasExpandComments] →', ideaId);
-  state.ideas.commentsExpanded = true;
+
   try {
     const comments = await api('GET', `/ideas/${ideaId}/comments`);
+    if (state.ideas.detailId !== ideaId) return;
+    state.ideas.commentsExpanded = !state.ideas.commentsExpanded;
     renderIdeaComments(ideaId, comments);
     console.debug('[ideasExpandComments] ← done');
   } catch (e) {
@@ -891,7 +894,7 @@ function renderIdeasModalImagePreviews() {
     const url = URL.createObjectURL(file);
     return `
       <div class="ideas-modal-img-thumb">
-        <img src="${url}" alt="${escHtml(file.name)}" onload="URL.revokeObjectURL(this.src)">
+        <img src="${url}" alt="${escHtml(file.name)}" onload="window.URL.revokeObjectURL(this.src)" onerror="window.URL.revokeObjectURL(this.src)">
         <button type="button" class="ideas-modal-img-remove" onclick="ideasRemovePendingImage(${i})" title="Entfernen">✕</button>
       </div>`;
   }).join('');

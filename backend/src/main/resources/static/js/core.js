@@ -797,3 +797,20 @@ async function selectWorld(worldId) {
   }
 }
 
+
+/** Sort numbered worlds first, then compare names. */
+function worldComparator(a, b) {
+  const seqA = a.sortOrder || 0;
+  const seqB = b.sortOrder || 0;
+  const pa = seqA === 0 ? Infinity : seqA;
+  const pb = seqB === 0 ? Infinity : seqB;
+  if (pa !== pb) return pa - pb;
+  return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+}
+
+/** Parse the optional positive world order. */
+function parseSeq(raw) {
+  const seqRaw = raw.trim();
+  const seqVal = parseInt(seqRaw, 10);
+  return seqRaw !== '' && seqVal > 0 ? seqVal : 0;
+}

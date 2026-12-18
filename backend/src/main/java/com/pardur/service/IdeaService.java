@@ -92,7 +92,7 @@ public class IdeaService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Login required");
         }
         Integer myUserId = WorldPermissionChecker.resolveUserId(auth);
-        return ideaRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
+        return ideaRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt", "id"))
                 .stream().map(i -> toDto(i, myUserId)).toList();
     }
 
@@ -208,7 +208,7 @@ public class IdeaService {
 
         boolean stubCreated = false;
         if (newStatus == IdeaStatus.done) {
-            stubCreated = createWikiStubIfAbsent(idea, actor);
+            stubCreated = createWikiStubIfAbsent(idea, actor, auth);
         }
 
         IdeaDto dto = toDto(idea, actor.getId());
@@ -271,7 +271,7 @@ public class IdeaService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Login required");
         }
         requireIdea(ideaId);
-        return commentRepository.findAllByIdeaIdOrderByCreatedAtDesc(ideaId)
+        return commentRepository.findAllByIdeaIdOrderByCreatedAtDescIdDesc(ideaId)
                 .stream().map(this::toCommentDto).toList();
     }
 
@@ -327,14 +327,15 @@ public class IdeaService {
      *
      * @return true if a stub was created, false otherwise
      */
-    private boolean createWikiStubIfAbsent(Idea idea, User actor) {
+    private boolean createWikiStubIfAbsent(Idea idea, User actor, Authentication auth) {
         List<String> tags = idea.getTags();
         World targetWorld = worldRepository.findAll().stream()
                 .filter(w -> tags.stream().anyMatch(t -> t.equalsIgnoreCase(w.getName())))
                 .findFirst()
                 .orElse(null);
 
-        if (targetWorld == null) return false;
+        if (targetWorld == null || !targetWorld.isWikiEnabled()
+                || (!WorldPermissionChecker.isAdmin(auth) && !targetWorld.isUserCanEdit())) return false;
 
         boolean exists = wikiEntryRepository.findDuplicateTitle(targetWorld.getId(), idea.getTitle(), 0).isPresent();
         if (exists) return false;
@@ -365,7 +366,7 @@ public class IdeaService {
                 .anyMatch(v -> v.getId().getUserId().equals(myUserId)));
         dto.setCommentCount(idea.getComments().size());
         dto.setImageCount((int) imageRepository.countByIdeaId(idea.getId()));
-        imageRepository.findFirstByIdeaIdOrderByCreatedAtAsc(idea.getId())
+        imageRepository.findFirstByIdeaIdOrderByCreatedAtAscIdAsc(idea.getId())
                 .ifPresent(img -> dto.setFirstImageId(img.getId()));
         dto.setCreatedAt(idea.getCreatedAt());
         dto.setUpdatedAt(idea.getUpdatedAt());

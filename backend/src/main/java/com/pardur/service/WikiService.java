@@ -73,6 +73,7 @@ public class WikiService {
             }
             // Title matches first, body-only matches second
             entries = entries.stream()
+                    .filter(e -> e.getTitle().toLowerCase().contains(qLower) || searchableBody(e, auth).contains(qLower))
                     .sorted(Comparator.comparing(e -> !e.getTitle().toLowerCase().contains(qLower)))
                     .toList();
         } else if (worldId != null) {
@@ -293,7 +294,7 @@ public class WikiService {
         WikiEntry entry = requireEntry(entryId);
         checker.requireRead(entry.getWorld(), auth);
         return eventRepository.findByTitleOrDescriptionContainingIgnoreCase(entry.getTitle())
-                .stream().map(this::toEventListDto).toList();
+                .stream().filter(e -> checker.canRead(e.getWorld(), auth)).map(this::toEventListDto).toList();
     }
 
     /**
@@ -309,7 +310,7 @@ public class WikiService {
         WikiEntry entry = requireEntry(entryId);
         checker.requireRead(entry.getWorld(), auth);
         String title = entry.getTitle();
-        String body = entry.getBody() != null ? entry.getBody().toLowerCase() : "";
+        String body = searchableBody(entry, auth);
 
         List<WikiEntry> mentionThis = entryRepository.findByBodyContainingTitle(title, entryId);
 
@@ -322,6 +323,7 @@ public class WikiService {
         Set<Integer> seen = new HashSet<>();
         List<WikiEntryListItemDto> result = new ArrayList<>();
         for (WikiEntry e : mentionThis) {
+            if (!checker.canRead(e.getWorld(), auth) || !searchableBody(e, auth).contains(title.toLowerCase())) continue;
             if (seen.add(e.getId())) result.add(toListItemDto(e));
         }
         for (WikiEntry e : mentionedByThis) {
@@ -349,14 +351,15 @@ public class WikiService {
                 .map(e -> new WikiGraphDto.Node(e.getId(), e.getTitle(), e.getType().name()))
                 .toList();
 
+        List<String> bodies = entries.stream().map(e -> searchableBody(e, auth)).toList();
         List<WikiGraphDto.Edge> edges = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < entries.size(); i++) {
             WikiEntry a = entries.get(i);
-            String aBody = a.getBody() != null ? a.getBody().toLowerCase() : "";
+            String aBody = bodies.get(i);
             for (int j = i + 1; j < entries.size(); j++) {
                 WikiEntry b = entries.get(j);
-                String bBody = b.getBody() != null ? b.getBody().toLowerCase() : "";
+                String bBody = bodies.get(j);
                 boolean linked = aBody.contains(b.getTitle().toLowerCase())
                         || bBody.contains(a.getTitle().toLowerCase());
                 if (linked) {
@@ -436,6 +439,7 @@ public class WikiService {
 
     /** Throws 403 unless the caller is admin or the entry's creator. Used only for spoiler management. */
     private void requireSpoilerOwner(WikiEntry entry, Authentication auth) {
+        checker.requireEdit(entry.getWorld(), auth);
         if (WorldPermissionChecker.isAdmin(auth)) return;
         Integer userId = WorldPermissionChecker.resolveUserId(auth);
         User creator = entry.getCreatedBy();
@@ -449,6 +453,20 @@ public class WikiService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "An entry with this title already exists in this world");
         });
+    }
+
+    /** Match only content visible to the caller, including for inbound links and the graph. */
+    private String searchableBody(WikiEntry entry, Authentication auth) {
+        String body = entry.getBody();
+        if (body == null) return "";
+        if (body.contains(":::spoiler") && !WorldPermissionChecker.isAdmin(auth)) {
+            Integer user = WorldPermissionChecker.resolveUserId(auth);
+            if (user == null || ((entry.getCreatedBy() == null || !user.equals(entry.getCreatedBy().getId()))
+                    && !spoilerReaderRepository.existsByIdEntryIdAndIdUserId(entry.getId(), user))) {
+                body = stripSpoilers(body);
+            }
+        }
+        return body.toLowerCase();
     }
 
     static String stripSpoilers(String body) {

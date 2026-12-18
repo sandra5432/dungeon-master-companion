@@ -17,6 +17,7 @@ public class TimelineEvent {
     private Integer id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @org.hibernate.annotations.OnDelete(action = org.hibernate.annotations.OnDeleteAction.CASCADE)
     @JoinColumn(name = "world_id", nullable = false)
     private World world;
 

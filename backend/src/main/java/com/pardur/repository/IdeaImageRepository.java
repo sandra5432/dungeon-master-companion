@@ -9,9 +9,9 @@ import java.util.Optional;
 /** Repository for idea images. */
 public interface IdeaImageRepository extends JpaRepository<IdeaImage, Integer> {
 
-    List<IdeaImage> findAllByIdeaIdOrderByCreatedAtAsc(Integer ideaId);
+    List<IdeaImage> findAllByIdeaIdOrderByCreatedAtAscIdAsc(Integer ideaId);
 
     long countByIdeaId(Integer ideaId);
 
-    Optional<IdeaImage> findFirstByIdeaIdOrderByCreatedAtAsc(Integer ideaId);
+    Optional<IdeaImage> findFirstByIdeaIdOrderByCreatedAtAscIdAsc(Integer ideaId);
 }

@@ -108,17 +108,10 @@ public class MapPoiService {
                                UpdateMapPoiRequest req, Authentication auth) {
         MapPoi poi = poiRepo.findById(poiId)
                 .orElseThrow(() -> new ResourceNotFoundException("POI not found: " + poiId));
+        requireSameWorld(worldId, poi);
         checker.requireEdit(poi.getWorld(), auth);
 
-        // Ownership: only the POI creator (matched by user ID) or an admin may move it.
-        // Guest-created POIs (createdBy = null) are movable by any guest (callerId = null).
-        if (!WorldPermissionChecker.isAdmin(auth)) {
-            Integer callerId  = WorldPermissionChecker.resolveUserId(auth);
-            Integer creatorId = poi.getCreatedBy() != null ? poi.getCreatedBy().getId() : null;
-            if (!Objects.equals(callerId, creatorId)) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your POI");
-            }
-        }
+        requireOwnerOrAdmin(poi, auth);
 
         if (req.getXPct()      != null) poi.setXPct(req.getXPct());
         if (req.getYPct()      != null) poi.setYPct(req.getYPct());
@@ -148,8 +141,27 @@ public class MapPoiService {
     public void deletePoi(Integer worldId, Integer poiId, Authentication auth) {
         MapPoi poi = poiRepo.findById(poiId)
                 .orElseThrow(() -> new ResourceNotFoundException("POI not found: " + poiId));
+        requireSameWorld(worldId, poi);
         checker.requireDelete(poi.getWorld(), auth);
+        requireOwnerOrAdmin(poi, auth);
         poiRepo.delete(poi);
+    }
+
+    // Guest markers have no account. As on update, the guest group shares these markers.
+    private void requireOwnerOrAdmin(MapPoi poi, Authentication auth) {
+        Integer creator = poi.getCreatedBy() == null ? null : poi.getCreatedBy().getId();
+        if (!WorldPermissionChecker.isAdmin(auth)
+                && !Objects.equals(WorldPermissionChecker.resolveUserId(auth), creator)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your POI");
+        }
+    }
+
+    private void requireSameWorld(Integer worldId, MapPoi poi) {
+        if (!worldId.equals(poi.getWorld().getId())) throw new ResourceNotFoundException("POI not found in world");
+    }
+
+    public void requireMapRead(Integer worldId, Authentication auth) {
+        checker.requireRead(requireWorld(worldId), auth);
     }
 
     private World requireWorld(Integer id) {

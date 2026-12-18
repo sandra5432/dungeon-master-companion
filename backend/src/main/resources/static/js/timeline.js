@@ -1121,7 +1121,7 @@ function populateDetail(id, source) {
     if (ev.characters && ev.characters.length > 0) {
       charsEl.innerHTML = '<div style="font-size:.57rem;letter-spacing:.1em;text-transform:uppercase;color:var(--t2);margin-bottom:5px">Charaktere</div>' +
         '<div class="detail-tags" style="margin-bottom:0">' +
-        ev.characters.map(c => '<span class="detail-tag" style="color:var(--gold2);border-color:rgba(200,168,75,.38);background:rgba(200,168,75,.10)">' + escHtml(c) + '</span>').join('') +
+        ev.characters.map(c => '<span class="detail-tag" style="color:var(--gold2);border-color:rgba(200,168,75,.38);background:rgba(200,168,75,.10)">' + linkifyWikiTitles(escHtml(c)) + '</span>').join('') +
         '</div>';
       charsEl.style.display = '';
     } else {
@@ -1470,9 +1470,7 @@ async function _saveEntry() {
   if (editSource === 'world') {
     const name            = document.getElementById('fw-n').value.trim();
     const desc            = document.getElementById('fw-d').value.trim();
-    const seqRaw          = document.getElementById('fw-seq').value.trim();
-    const seqVal          = parseInt(seqRaw, 10);
-    const sortOrder       = seqRaw !== '' && seqVal > 0 ? seqVal : 0;
+    const sortOrder = parseSeq(document.getElementById('fw-seq').value);
     const miles           = Math.max(1, parseInt(document.getElementById('fw-miles').value || '5', 10));
     const chronicleEnabled = document.getElementById('fw-chronicle').checked;
     const wikiEnabled      = document.getElementById('fw-wiki').checked;
@@ -1505,14 +1503,7 @@ async function _saveEntry() {
         state.worlds.push(created);
         if (!state.ui.activeWorldId) await selectWorld(created.id);
       }
-      state.worlds.sort((a, b) => {
-        const seqA = a.sortOrder || 0;
-        const seqB = b.sortOrder || 0;
-        const pa = seqA === 0 ? Infinity : seqA;
-        const pb = seqB === 0 ? Infinity : seqB;
-        if (pa !== pb) return pa - pb;
-        return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
-      });
+      state.worlds.sort(worldComparator);
       closeModal();
       renderTimelineWorldTabs();
       renderConfigWorlds();

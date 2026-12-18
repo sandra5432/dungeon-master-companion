@@ -154,6 +154,7 @@ public class TimelineService {
             TimelineEvent predecessor = eventRepository.findById(req.getAfterEventId())
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "Predecessor event not found: " + req.getAfterEventId()));
+            requirePositioned(worldId, predecessor);
             Optional<TimelineEvent> successor = eventRepository
                     .findTopByWorldIdAndSequenceOrderGreaterThanOrderBySequenceOrderAsc(
                             worldId, predecessor.getSequenceOrder());
@@ -233,7 +234,10 @@ public class TimelineService {
      * @return list of epoch DTOs
      */
     @Transactional(readOnly = true)
-    public List<EpochDto> getEpochs(Integer worldId) {
+    public List<EpochDto> getEpochs(Integer worldId, Authentication auth) {
+        var world = worldRepository.findById(worldId);
+        if (world.isEmpty()) return List.of();
+        checker.requireRead(world.orElseThrow(), auth);
         return epochRepository.findAllByWorldIdOrderByStartPositionAsc(worldId)
             .stream().map(this::toEpochDto).toList();
     }
@@ -243,15 +247,17 @@ public class TimelineService {
      *
      * @param worldId target world
      * @param req     validated create request
-     * @param userId  authenticated user's ID
+     * @param auth    authenticated user's ID
      * @return the persisted epoch as a DTO
      * @throws ResourceNotFoundException if start/end event not found
      * @throws IllegalArgumentException  if end precedes start or overlap detected
      */
     @Transactional
-    public EpochDto createEpoch(Integer worldId, CreateEpochRequest req, Integer userId) {
+    public EpochDto createEpoch(Integer worldId, CreateEpochRequest req, Authentication auth) {
         World world = worldRepository.findById(worldId)
             .orElseThrow(() -> new ResourceNotFoundException("World not found: " + worldId));
+        checker.requireEdit(world, auth);
+        Integer userId = WorldPermissionChecker.resolveUserId(auth);
         User user = userId != null ? userRepository.findById(userId).orElse(null) : null;
 
         BigDecimal[] positions = computePositions(worldId, req.startAtEventId, req.endAfterEventId);
@@ -279,12 +285,13 @@ public class TimelineService {
      * @throws IllegalArgumentException  if end precedes start or overlap detected
      */
     @Transactional
-    public EpochDto updateEpoch(Integer worldId, Integer epochId, UpdateEpochRequest req) {
+    public EpochDto updateEpoch(Integer worldId, Integer epochId, UpdateEpochRequest req, Authentication auth) {
         TimelineEpoch epoch = epochRepository.findById(epochId)
             .orElseThrow(() -> new ResourceNotFoundException("Epoch not found: " + epochId));
         if (!epoch.getWorld().getId().equals(worldId))
             throw new ResourceNotFoundException("Epoch not found in world " + worldId);
 
+        checker.requireEdit(epoch.getWorld(), auth);
         BigDecimal[] positions = computePositions(worldId, req.startAtEventId, req.endAfterEventId);
         validateNoOverlap(worldId, epochId, positions[0], positions[1]);
 
@@ -304,12 +311,19 @@ public class TimelineService {
      * @throws ResourceNotFoundException if epoch not found in the given world
      */
     @Transactional
-    public void deleteEpoch(Integer worldId, Integer epochId) {
+    public void deleteEpoch(Integer worldId, Integer epochId, Authentication auth) {
         TimelineEpoch epoch = epochRepository.findById(epochId)
             .orElseThrow(() -> new ResourceNotFoundException("Epoch not found: " + epochId));
         if (!epoch.getWorld().getId().equals(worldId))
             throw new ResourceNotFoundException("Epoch not found in world " + worldId);
+        checker.requireDelete(epoch.getWorld(), auth);
         epochRepository.delete(epoch);
+    }
+
+    private void requirePositioned(Integer worldId, TimelineEvent event) {
+        if (!worldId.equals(event.getWorld().getId())) throw new ResourceNotFoundException("Event not found in world");
+        if (event.getSequenceOrder() == null) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST, "Event has no position");
     }
 
     /**
@@ -328,6 +342,7 @@ public class TimelineService {
         TimelineEvent startEvent = eventRepository.findById(startAtEventId)
             .orElseThrow(() -> new ResourceNotFoundException("Event not found: " + startAtEventId));
 
+        requirePositioned(worldId, startEvent);
         Optional<TimelineEvent> pred = eventRepository
             .findTopByWorldIdAndSequenceOrderLessThanOrderBySequenceOrderDesc(
                 worldId, startEvent.getSequenceOrder());
@@ -341,6 +356,7 @@ public class TimelineService {
         if (endAfterEventId != null) {
             TimelineEvent endEvent = eventRepository.findById(endAfterEventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found: " + endAfterEventId));
+            requirePositioned(worldId, endEvent);
             if (endEvent.getSequenceOrder().compareTo(startEvent.getSequenceOrder()) < 0)
                 throw new IllegalArgumentException("Letztes Ereignis muss nach dem ersten liegen");
 

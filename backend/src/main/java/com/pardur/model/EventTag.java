@@ -11,6 +11,7 @@ public class EventTag {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @MapsId("eventId")
+    @org.hibernate.annotations.OnDelete(action = org.hibernate.annotations.OnDeleteAction.CASCADE)
     @JoinColumn(name = "event_id")
     private TimelineEvent event;
 

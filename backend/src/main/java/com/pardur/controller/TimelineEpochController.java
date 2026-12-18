@@ -32,8 +32,8 @@ public class TimelineEpochController {
      * @return list of epoch DTOs
      */
     @GetMapping
-    public ResponseEntity<List<EpochDto>> getEpochs(@PathVariable Integer worldId) {
-        return ResponseEntity.ok(timelineService.getEpochs(worldId));
+    public ResponseEntity<List<EpochDto>> getEpochs(@PathVariable Integer worldId, Authentication auth) {
+        return ResponseEntity.ok(timelineService.getEpochs(worldId, auth));
     }
 
     /**
@@ -49,8 +49,7 @@ public class TimelineEpochController {
             @PathVariable Integer worldId,
             @Valid @RequestBody CreateEpochRequest req,
             Authentication auth) {
-        Integer userId = resolveUserId(auth);
-        EpochDto created = timelineService.createEpoch(worldId, req, userId);
+        EpochDto created = timelineService.createEpoch(worldId, req, auth);
         return ResponseEntity.status(201).body(created);
     }
 
@@ -66,8 +65,8 @@ public class TimelineEpochController {
     public ResponseEntity<EpochDto> updateEpoch(
             @PathVariable Integer worldId,
             @PathVariable Integer epochId,
-            @Valid @RequestBody UpdateEpochRequest req) {
-        return ResponseEntity.ok(timelineService.updateEpoch(worldId, epochId, req));
+            @Valid @RequestBody UpdateEpochRequest req, Authentication auth) {
+        return ResponseEntity.ok(timelineService.updateEpoch(worldId, epochId, req, auth));
     }
 
     /**
@@ -80,15 +79,8 @@ public class TimelineEpochController {
     @DeleteMapping("/{epochId}")
     public ResponseEntity<Void> deleteEpoch(
             @PathVariable Integer worldId,
-            @PathVariable Integer epochId) {
-        timelineService.deleteEpoch(worldId, epochId);
+            @PathVariable Integer epochId, Authentication auth) {
+        timelineService.deleteEpoch(worldId, epochId, auth);
         return ResponseEntity.noContent().build();
-    }
-
-    /** Extracts the numeric user ID from the Authentication principal, or null for guests. */
-    private Integer resolveUserId(Authentication auth) {
-        if (auth == null || !auth.isAuthenticated()) return null;
-        try { return Integer.parseInt(auth.getName()); }
-        catch (NumberFormatException e) { return null; }
     }
 }

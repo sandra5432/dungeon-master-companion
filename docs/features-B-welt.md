@@ -4,6 +4,16 @@
 
 ## B — Allgemein (Welt-Navigation)
 
+Die Leserechte der Welt gelten auch für Kartenhintergründe und Epochen.
+Epochen erfordern zum Anlegen und Ändern Schreibrechte, zum Löschen Löschrechte
+und jeweils eine Anmeldung. Epochen und Vorgänger dürfen nur auf platzierte
+Ereignisse derselben Welt verweisen. Kartenmarker gehören zur Welt im Aufruf.
+
+Die Wiki-Suche, Verknüpfungen und der Graph berücksichtigen die Sichtbarkeit
+von Spoilern. Ereignisse und Rückverweise aus nicht lesbaren Welten werden
+ausgeblendet. Für die Verwaltung von Artikelbildern und Spoilerfreigaben
+benötigt der Ersteller weiterhin Schreibrecht in der Welt.
+
 | Feature ID | Feature Name | Description | Access |
 |------------|--------------|-------------|--------|
 | AL-B-001 | Welten-Navigation anzeigen | Alle verfügbaren Welten werden als separate Schaltflächen in der Hauptnavigation (Header) angezeigt. Der Server liefert nur die Welten zurück, auf die der aktuelle Nutzer (oder Gast) Zugriff hat. | Eingeloggte Nutzer; Gäste nur bei aktivierter Leseberechtigung (konfigurierbar pro Welt) |
@@ -11,10 +21,10 @@
 | AL-B-003 | Welt-Bereichs-Tabs wechseln | Tabs (Chronik / Wiki / Karte) ermöglichen den Wechsel zwischen den aktivierten Bereichen einer Welt. | Eingeloggte Nutzer; Gäste bei aktivierter Leseberechtigung |
 | AL-B-004 | Gastzugriff Lesen | Nicht eingeloggte Nutzer können eine Welt und ihre Inhalte lesen, wenn die Gast-Leseberechtigung für diese Welt aktiviert ist. | Konfigurierbar pro Welt (Admin) |
 | AL-B-005 | Gastzugriff Einträge erstellen | Nicht eingeloggte Nutzer können Inhalte (Chronik-Events, Wiki-Einträge, Karten-POIs) erstellen, wenn die Gast-Schreibberechtigung aktiviert ist. | Konfigurierbar pro Welt (Admin) |
-| AL-B-006 | Gastzugriff Einträge löschen | Nicht eingeloggte Nutzer können eigene Inhalte löschen, wenn die Gast-Löschberechtigung aktiviert ist. | Konfigurierbar pro Welt (Admin) |
+| AL-B-006 | Gastzugriff Einträge löschen | Mit Löschrecht können Gäste auch fremde Ereignisse und Wiki-Einträge löschen. Bei Kartenmarkern dürfen sie nur gemeinsam genutzte Gastmarker löschen. | Konfigurierbar pro Welt (Admin) |
 | AL-B-007 | Nutzerzugriff Einträge erstellen | Eingeloggte Nutzer ohne Admin-Rolle können Inhalte erstellen, wenn die Nutzer-Schreibberechtigung für diese Welt aktiviert ist. | Konfigurierbar pro Welt (Admin) |
-| AL-B-008 | Nutzerzugriff Einträge bearbeiten | Eingeloggte Nutzer ohne Admin-Rolle können eigene Inhalte bearbeiten, wenn die Nutzer-Bearbeitungsberechtigung aktiviert ist. | Konfigurierbar pro Welt (Admin) |
-| AL-B-009 | Nutzerzugriff Einträge löschen | Eingeloggte Nutzer ohne Admin-Rolle können eigene Inhalte löschen, wenn die Nutzer-Löschberechtigung aktiviert ist. | Konfigurierbar pro Welt (Admin) |
+| AL-B-008 | Nutzerzugriff Einträge bearbeiten | Eingeloggte Nutzer ohne Admin-Rolle können auch fremde Ereignisse und Wiki-Texte sowie eigene Kartenmarker bearbeiten, wenn die Nutzer-Bearbeitungsberechtigung aktiviert ist. | Konfigurierbar pro Welt (Admin) |
+| AL-B-009 | Nutzerzugriff Einträge löschen | Eingeloggte Nutzer ohne Admin-Rolle können auch fremde Ereignisse und Wiki-Einträge sowie eigene Kartenmarker löschen, wenn die Nutzer-Löschberechtigung aktiviert ist. | Konfigurierbar pro Welt (Admin) |
 | AL-B-010 | Wiki als ZIP exportieren | In der Weltkonfigurationsseite (🌐-Admin-Button) steht pro Welt ein ⤓-Button bereit, der alle Wiki-Einträge der Welt als ZIP-Archiv mit Markdown-Dateien herunterlädt (Ordnerstruktur nach Eltern-Kind-Hierarchie). | Admin only |
 
 ---
@@ -27,8 +37,8 @@
 | AL-B1-002 | Ereignis-Detailpanel öffnen | Klick auf ein Ereignis öffnet ein Seitenpanel mit vollständiger Beschreibung, Typ, Tags, verlinkten Charakteren und verknüpften Wiki-Einträgen. | Leseberechtigung (konfigurierbar) |
 | AL-B1-003 | Undatierte Ereignisse anzeigen | Alle Ereignisse ohne Datum werden in einem festen Panel auf der rechten Seite neben der Zeitleiste angezeigt. Das Panel ist dauerhaft sichtbar und kann nicht eingeklappt werden. | Leseberechtigung (konfigurierbar) |
 | AL-B1-004 | Ereignis erstellen | Über ein Modal können Titel (Pflicht), Datum (optional), Typ (Pflicht), Beschreibung, Tags und Charaktere eines neuen Ereignisses erfasst werden. | Schreibberechtigung (konfigurierbar) |
-| AL-B1-005 | Ereignis bearbeiten | Bestehende Ereignisse können vom Ersteller oder Admin über ein Modal aktualisiert werden (alle Felder editierbar). | Bearbeitungsberechtigung (konfigurierbar); eigene Einträge oder Admin |
-| AL-B1-006 | Ereignis löschen | Ein Ereignis wird nach Bestätigung dauerhaft gelöscht. | Löschberechtigung (konfigurierbar); eigene Einträge oder Admin |
+| AL-B1-005 | Ereignis bearbeiten | Bestehende Ereignisse können mit dem Bearbeitungsrecht der Welt über ein Modal aktualisiert werden (alle Felder editierbar). | Bearbeitungsberechtigung (konfigurierbar); auch fremde Einträge, Admins immer |
+| AL-B1-006 | Ereignis löschen | Ein Ereignis wird nach Bestätigung dauerhaft gelöscht. | Löschberechtigung (konfigurierbar); auch fremde Einträge, Admins immer |
 | AL-B1-007 | Ereignisse nach Typ filtern | Dropdown filtert die Zeitleiste auf einen bestimmten Ereignistyp. | Leseberechtigung (konfigurierbar) |
 | AL-B1-008 | Ereignisse nach Tag filtern | Dropdown filtert die Zeitleiste auf Ereignisse mit einem bestimmten Tag. | Leseberechtigung (konfigurierbar) |
 | AL-B1-009 | Ereignisse nach Charakter filtern | Dropdown filtert die Zeitleiste auf Ereignisse, an denen ein bestimmter Charakter beteiligt ist. | Leseberechtigung (konfigurierbar) |
@@ -57,8 +67,8 @@
 | AL-B2-006 | Beziehungsgraph anzeigen | Ein interaktiver D3-Graph visualisiert die Verlinkungen zwischen Wiki-Einträgen als Knoten-Kanten-Diagramm. Ein Klick auf einen Knoten öffnet den zugehörigen Wiki-Artikel. | Leseberechtigung (konfigurierbar) |
 | AL-B2-007 | Vorschau-Tooltip bei Hover | Hovern über einen verlinkten Wiki-Titel (in Eintragliste oder Body) zeigt einen Tooltip mit kurzem Vorschautext des Eintrags. | Leseberechtigung (konfigurierbar) |
 | AL-B2-008 | Wiki-Eintrag erstellen | Über einen Seiteneditor kann ein neuer Eintrag angelegt werden. Pflichtfelder: Titel, Typ (Person / Ort / Gruppe / Begriff / Spezies / Fauna / Entität / Sonstiges), Welt. Optionale Felder: Body (Markdown), Elterneintrag (Suchfeld), Bilder mit Beschriftung. | Schreibberechtigung (konfigurierbar) |
-| AL-B2-009 | Wiki-Eintrag bearbeiten | Bestehende Einträge können vom Ersteller oder Admin über denselben Seiteneditor aktualisiert werden. Editierbar: Titel, Typ, Body, Elterneintrag, Bilder (hinzufügen, Beschriftung ändern, löschen). Die zugehörige Welt kann beim Bearbeiten nicht geändert werden. | Bearbeitungsberechtigung (konfigurierbar); eigene Einträge oder Admin |
-| AL-B2-010 | Wiki-Eintrag löschen | Ein Eintrag wird nach Bestätigung dauerhaft gelöscht. | Löschberechtigung (konfigurierbar); eigene Einträge oder Admin |
+| AL-B2-009 | Wiki-Eintrag bearbeiten | Bestehende Einträge können mit dem Bearbeitungsrecht der Welt über denselben Seiteneditor aktualisiert werden. Editierbar: Titel, Typ, Body, Elterneintrag, Bilder (hinzufügen, Beschriftung ändern, löschen). Für Bildänderungen und Spoilerfreigaben gelten zusätzlich die Eigentümer- und Adminrechte. Die zugehörige Welt kann beim Bearbeiten nicht geändert werden. | Bearbeitungsberechtigung (konfigurierbar); auch fremde Einträge, Admins immer |
+| AL-B2-010 | Wiki-Eintrag löschen | Ein Eintrag wird nach Bestätigung dauerhaft gelöscht. | Löschberechtigung (konfigurierbar); auch fremde Einträge, Admins immer |
 | AL-B2-011 | Bild hochladen (Datei / Drag & Drop) | Beim Erstellen oder Bearbeiten eines Eintrags können Bilder per Dateiauswahl oder Drag & Drop hinzugefügt werden. Unterstützte Rasterbilder werden akzeptiert; Nicht-WebP-Bilder werden serverseitig in WebP konvertiert. Ungültige oder nicht unterstützte Dateien werden abgelehnt. Jedem Bild kann eine optionale Beschriftung hinzugefügt werden. | Schreib-/Bearbeitungsberechtigung (konfigurierbar) |
 | AL-B2-012 | Bild-Lightbox | Klick auf ein Bild in der Detailansicht eines Wiki-Eintrags öffnet es als Vollbild-Overlay (zentriert über der gesamten Seite). Ist dem Bild eine Beschriftung hinterlegt, wird diese unterhalb des vergrößerten Bildes angezeigt. Das Overlay kann per Klick oder Escape-Taste geschlossen werden. | Leseberechtigung (konfigurierbar) |
 | AL-B2-013 | Markdown-Editor mit Toolbar | Der Body-Editor unterstützt Markdown mit einer Toolbar für Formatierungsoptionen (Fett, Kursiv, Überschriften, Links, Codeblöcke, etc.). | Schreib-/Bearbeitungsberechtigung (konfigurierbar) |
@@ -82,9 +92,10 @@ Details: [Features - MCP](features-E-mcp.md).
 | AL-B3-003 | POI auf Karte platzieren | Nach Auswahl eines POI-Typs aus der Seitenleiste wird durch Klick auf die Karte ein Modal geöffnet. Eingabefelder: Label (optional, wird automatisch mit gleichnamigem Wiki-Eintrag verknüpft), Gesinnung (optional, nur bei POI-Typen mit Gesinnung), Textformatierung (Fett, Kursiv, Schriftgröße — nur bei POI-Typ TEXT). Der Typ ist durch die Werkzeugauswahl vorgegeben. | Schreibberechtigung (konfigurierbar) |
 | AL-B3-004 | POI-Label und Gesinnung bearbeiten | Label und Gesinnung (Farbe/Typ) eines bestehenden POIs können über ein Modal bearbeitet werden. Bei TEXT-POIs sind zusätzlich Fett, Kursiv und Schriftgröße editierbar. | Bearbeitungsberechtigung (konfigurierbar); eigene Einträge oder Admin |
 | AL-B3-005 | POI per Drag & Drop verschieben | Ein POI kann auf der Karte per Drag & Drop an eine neue Position verschoben werden. | Eigener Eintrag oder Admin |
-| AL-B3-006 | POI löschen | Ein POI wird nach Bestätigung von der Karte entfernt. | Löschberechtigung (konfigurierbar); eigener Eintrag oder Admin |
+| AL-B3-006 | POI löschen | Ein POI wird nach Bestätigung von der Karte entfernt. | Löschberechtigung (konfigurierbar); eigener Eintrag, gemeinsamer Gastmarker bei Gastzugriff oder Admin |
 | AL-B3-007 | POI mit Wiki-Eintrag verknüpfen | Ein POI-Label wird automatisch mit einem gleichnamigen Wiki-Eintrag der Welt verlinkt (exakter Titelabgleich). Klick auf das Label öffnet den zugehörigen Wiki-Artikel. | Bearbeitungsberechtigung (konfigurierbar) |
-| AL-B3-008 | Distanz-Lineal verwenden | Ein Werkzeug misst die Distanz zwischen zwei Punkten auf der Karte und zeigt sie in Meilen an. | Leseberechtigung (konfigurierbar) |
+| AL-B3-008 | Distanz-Lineal verwenden | Ein Werkzeug misst die Distanz zwischen zwei Punkten auf der Karte und zeigt sie in Meilen an. Die Distanz folgt dem Raster, auch wenn am Rand des Bildes Platz frei bleibt. | Leseberechtigung (konfigurierbar) |
 | AL-B3-009 | Kartenhintergrund hochladen | Ein Bild wird als Kartenhintergrund für die Welt hochgeladen. Unterstützte Rasterdateien werden serverseitig als WebP gespeichert. | Admin only |
-| AL-B3-010 | Kartenhintergrund skalieren | Der Maßstab (Meilen pro Zelle) der Karte wird konfiguriert. | Admin only |
-| AL-B3-011 | POI-Typen verwalten | POI-Typen (Name, Symbol, Farbe) können erstellt, bearbeitet und gelöscht werden. | Admin only |
+| AL-B3-010 | Kartenmaßstab festlegen | Der Maßstab (Meilen pro Zelle) der Karte wird konfiguriert. | Admin only |
+| AL-B3-011 | POI-Typen verwalten | POI-Typen (Name, Symbol, Form) können erstellt, bearbeitet und gelöscht werden. | Admin only |
+| AL-B3-012 | Kartenhintergrund skalieren | Bild und Raster lassen sich skalieren. Die Welt-Einstellung für Meilen pro Zelle bleibt unabhängig davon. | Admin only |

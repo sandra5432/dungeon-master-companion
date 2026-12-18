@@ -35,6 +35,7 @@ zustimmen. Anschließend Plugin per @ im Chat auswählen.
 | AL-E2-004 | create_wiki_entry | Titel, Typ, Welt-ID erforderlich; Markdown-Body und Parent-ID optional. Ersteller ist autorisiertes Konto. | MCP + Schreibrecht |
 | AL-E2-005 | update_wiki_entry | ID, gewünschte vollständige Felder Titel, Typ, Body und ggf. Parent-ID übergeben. Welt bleibt unverändert. | MCP + Bearbeitungsrechte/Wiki-Regeln |
 | AL-E2-006 | attach_wiki_image | ChatGPT-Datei (max. 10 MB) an existierende Wiki-ID anhängen, optional Beschriftung; Nicht-WebP wird in WebP konvertiert, bestehende Bilder und Text bleiben erhalten. | MCP + Welt-Schreibrecht + Eigentümer/Admin |
+| AL-E2-007 | choose_wiki_image | Bildauswahl für eine Artikel-ID mit optionaler Beschriftung öffnen. Erst die Bestätigung im Widget ruft attach_wiki_image auf. | MCP + Welt-Schreibrecht + Eigentümer/Admin |
 
 Die bestehenden Welt- und Wiki-Services setzen Berechtigungen durch.
 Vor Bearbeiten Artikel lesen; ausgelassene optionale Felder können
@@ -76,6 +77,53 @@ Fehler wurde korrigiert. Der einmalige Reparaturpfad wurde entfernt.
 Siehe [Vorfall und Vorgehen bei alten Backups](operations/incidents/2026-12-16-v31.md).
 Verbindliche Freigaberegeln: [AGENTS.md](../AGENTS.md).
 
-Bild-Uploads via ChatGPT verwenden openai/fileParams; nach Änderung die
+### Bilder direkt aus dem Chat übernehmen
+
+Bei „Hänge ein Bild an Nordtor an“ soll ChatGPT zuerst fragen, ob das Bild
+aus diesem Chat oder einer neuen Datei stammen soll. Auf „im Chat“ das
+gewählte vorhandene Bild verwenden. Bei eindeutiger Angabe entfällt die Rückfrage.
+Der Aufruf benötigt `source` mit `chat` oder `attachment`. Pardur prüft das Feld,
+kann aber weder die Antwort des Nutzers noch die Herkunft selbst nachprüfen.
+
+Beispiel mit eindeutiger Quelle:
+„Hänge das zuletzt generierte Bild an den Wiki-Eintrag »Nordtor« in der Welt
+»Aventurien« an. Verwende als Bildunterschrift »Blick von Süden«.“
+Bei mehreren Bildern oder gleichnamigen Einträgen die Auswahl präzisieren.
+Eine eventuelle Schreibbestätigung in ChatGPT prüfen.
+
+Pardur meldet den Dateinamen als `fileName` und liefert ihn beim Bildabruf
+als Inline-Dateinamen. Beispiel für den Titel „Nordtor“ und eine UTC-Uploadzeit
+mit Millisekunden ist `nordtor_20261218-103245-123Z.webp`. Der Name bleibt
+im WebP als privater RIFF-Block `PDRN` erhalten, unabhängig von der Beschriftung.
+
+ChatGPT muss das Bild als Datei freigeben. Eine sichtbare Vorschau allein
+genügt nicht. Fehlt der Dateizugriff, kann Pardur das Bild nicht selbst aus
+dem Chat abrufen. Keine privaten Downloadlinks in den Chat kopieren.
+
+### Bildauswahl als Ausweichweg
+
+Wenn ChatGPT keine Dateireferenz bereitstellen kann oder der Download vor
+dem Speichern scheitert, soll ChatGPT `choose_wiki_image` für denselben Artikel
+öffnen. Scheitert die Übergabe bereits im Client, bekommt Pardur keine Meldung.
+Bei Bedarf ausdrücklich „Öffne die Pardur-Bildauswahl für Nordtor“ schreiben.
+Bei unklarem Speicherausgang zuerst prüfen, ob das Bild schon vorhanden ist.
+
+Das Widget zeigt Welt, Artikeltitel und ID. Die ChatGPT-Bibliothek ist optional.
+Die Version v3 meldet sich per `ui/initialize` und `ui/notifications/initialized`
+beim Host an und empfängt die Artikeldaten über `ui/notifications/tool-result`.
+Die Dateiauswahl nutzt weiterhin die optionalen ChatGPT-Dateifunktionen.
+Ohne gültige Initialisierung oder Artikeldaten erscheint nach 15 Sekunden ein
+Hinweis. Die Dateiauswahl wartet höchstens 90 Sekunden, Dateilink und Vorschau
+jeweils 30 Sekunden. Ohne geladene Vorschau bleibt die Bestätigung gesperrt.
+Bei einem Artikelwechsel wird die Auswahl verworfen. Während einer laufenden
+Übertragung muss das bisherige Ziel geprüft werden.
+Ohne Antwort auf einen Upload nach 90 Sekunden bleibt das Ergebnis unklar.
+In diesem Fall zuerst den Artikel prüfen und den Upload nicht automatisch wiederholen.
+Fehlt sie, steht je nach Client eine lokale Dateiauswahl bereit. Lokale Dateien
+werden zur Vorbereitung an ChatGPT übergeben. Erst „Ins Wiki hochladen“
+speichert in Pardur. Abbrechen ändert den Artikel nicht. Der Server prüft
+die Schreibrechte beim Öffnen und erneut beim Upload.
+
+Bild-Uploads via ChatGPT verwenden `openai/fileParams`; nach Änderung die
 Plugin-Werkzeuge aktualisieren. Der produktive ChatGPT-Dateitransfer ist noch
 nicht live geprüft. Keine Migration erforderlich.

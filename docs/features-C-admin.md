@@ -5,7 +5,7 @@ supi# Features — C: Admin
 | Feature ID | Feature Name | Description | Access |
 |------------|--------------|-------------|--------|
 | AL-C1-001 | Nutzerliste anzeigen | Eine tabellarische Übersicht aller registrierten Nutzer mit Benutzername, Rolle und Farbe wird angezeigt. | Admin only |
-| AL-C1-002 | Nutzer erstellen | Über ein Modal können Benutzername, Passwort und Rolle (User/Admin) eines neuen Nutzers angelegt werden. | Admin only |
+| AL-C1-002 | Nutzer erstellen | Über ein Modal können Benutzername, Rolle, Profilfarbe und MCP-Zugriff festgelegt werden. Das Startpasswort entspricht dem Benutzernamen und muss nach der ersten Anmeldung geändert werden. | Admin only |
 | AL-C1-003 | Nutzerrolle und Farbe bearbeiten | Rolle und Profilfarbe eines bestehenden Nutzers können über ein Modal geändert werden. | Admin only |
 | AL-C1-004 | Nutzer löschen | Ein Nutzerkonto wird nach Bestätigung dauerhaft gelöscht. | Admin only |
 | AL-C1-005 | Passwort zurücksetzen | Das Passwort eines Nutzers wird durch den Admin auf den Benutzernamen des Nutzers zurückgesetzt (d. h. neues Passwort = Benutzername). Das Flag `mustChangePassword` wird gesetzt; der Nutzer wird beim nächsten Login gezwungen, das Passwort sofort zu ändern. | Admin only |

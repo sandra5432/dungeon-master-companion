@@ -100,17 +100,29 @@ ChatGPT muss das Bild als Datei freigeben. Eine sichtbare Vorschau allein
 genügt nicht. Fehlt der Dateizugriff, kann Pardur das Bild nicht selbst aus
 dem Chat abrufen. Keine privaten Downloadlinks in den Chat kopieren.
 
-### Bildauswahl als Ausweichweg
-
-Wenn ChatGPT keine Dateireferenz bereitstellen kann oder der Download vor
-dem Speichern scheitert, soll ChatGPT `choose_wiki_image` für denselben Artikel
-öffnen. Scheitert die Übergabe bereits im Client, bekommt Pardur keine Meldung.
-Bei Bedarf ausdrücklich „Öffne die Pardur-Bildauswahl für Nordtor“ schreiben.
+Im Werkzeugschema sind `id` und `source` Pflicht. Der Connector soll über
+`openai/fileParams` das optionale Feld `file` mit dem ausgewählten Bild befüllen.
+Zum Speichern benötigt Pardur weiterhin `file_id` und `download_url`.
+Bei `IMAGE_FILE_MISSING` (Log `file_missing`) fehlt die Übergabe ganz,
+bei `IMAGE_FILE_INVALID` (Log `file_invalid`) ist sie unvollständig.
+`IMAGE_DOWNLOAD_FAILED` meldet einen fehlgeschlagenen Abruf. In diesen
+Fällen wird nichts gespeichert. Scheitert die Übergabe schon vor dem
+Werkzeugaufruf, erhält Pardur keine Meldung.
 Bei unklarem Speicherausgang zuerst prüfen, ob das Bild schon vorhanden ist.
 
+### Bildauswahl auf ausdrücklichen Wunsch
+
+ChatGPT soll `choose_wiki_image` nur auf ausdrücklichen Wunsch öffnen,
+etwa „Öffne die Pardur-Bildauswahl für Nordtor“. Bei Fehlern des
+Direktuploads soll ChatGPT den Fehler melden und kein Widget öffnen.
+
 Das Widget zeigt Welt, Artikeltitel und ID. Die ChatGPT-Bibliothek ist optional.
-Die Version v3 meldet sich per `ui/initialize` und `ui/notifications/initialized`
+Die Version v6 meldet sich per `ui/initialize` und `ui/notifications/initialized`
 beim Host an und empfängt die Artikeldaten über `ui/notifications/tool-result`.
+Eine erfolgreiche Antwort genügt auch ohne wiederholte Versionsnummer.
+Frühe Artikeldaten werden bis zur erfolgreichen Initialisierung gepuffert.
+Die Verweise v3 bis v5 liefern bei erneutem Abruf ebenfalls das aktualisierte Widget.
+Die Serverantwort bestätigt nur die Anforderung. Die Anzeige im Client muss separat geprüft werden.
 Die Dateiauswahl nutzt weiterhin die optionalen ChatGPT-Dateifunktionen.
 Ohne gültige Initialisierung oder Artikeldaten erscheint nach 15 Sekunden ein
 Hinweis. Die Dateiauswahl wartet höchstens 90 Sekunden, Dateilink und Vorschau
@@ -119,7 +131,7 @@ Bei einem Artikelwechsel wird die Auswahl verworfen. Während einer laufenden
 Übertragung muss das bisherige Ziel geprüft werden.
 Ohne Antwort auf einen Upload nach 90 Sekunden bleibt das Ergebnis unklar.
 In diesem Fall zuerst den Artikel prüfen und den Upload nicht automatisch wiederholen.
-Fehlt sie, steht je nach Client eine lokale Dateiauswahl bereit. Lokale Dateien
+Fehlt die Bibliothek, steht je nach Client eine lokale Dateiauswahl bereit. Lokale Dateien
 werden zur Vorbereitung an ChatGPT übergeben. Erst „Ins Wiki hochladen“
 speichert in Pardur. Abbrechen ändert den Artikel nicht. Der Server prüft
 die Schreibrechte beim Öffnen und erneut beim Upload.
@@ -127,3 +139,66 @@ die Schreibrechte beim Öffnen und erneut beim Upload.
 Bild-Uploads via ChatGPT verwenden `openai/fileParams`; nach Änderung die
 Plugin-Werkzeuge aktualisieren. Der produktive ChatGPT-Dateitransfer ist noch
 nicht live geprüft. Keine Migration erforderlich.
+
+### Wiki-Bild in ChatGPT diagnostizieren
+
+Nach erfolgreichem Serverstart erscheint in der normalen Konsole der Start-BAT
+`MCP_IMAGE server_ready widget=v6 diagnostics=enabled`. Diese Zeile bestätigt
+den Serverstand. Die Version im Chat steht im aufklappbaren Abschnitt
+„Diagnose · v6“ unter dem Formular. Dort sind die letzten 20 Ereignisse und
+die erkannten Funktionen auch bei blockierter Rückmeldung sichtbar.
+
+Suche in der Serverkonsole nach `MCP_IMAGE` und der im Widget angezeigten
+Client-ID. Bei jeder Änderung meldet das Widget sechs Werte mit JA oder NEIN.
+`window.openai` bezeichnet die ChatGPT-Erweiterungen, `selectFiles` die
+Bibliothek und `getFileDownloadUrl` den Zugriff auf einen Dateilink.
+`uploadFile` betrifft nur die separate lokale Auswahl. `callTool` oder
+`mcpBridge` ermöglichen den Werkzeugaufruf. Ein späterer Status ersetzt
+einen früheren. `BIBLIOTHEK_VERFUEGBAR` bestätigt nur die erkannten Funktionen.
+`library_open`, `file_url` und `decode` markieren den Beginn von Bibliotheksaufruf,
+Linkabruf und Vorschau. Erst `saved` zeigt eine vom Widget geprüfte Speicherantwort.
+
+Im Profil `prod` schreibt Pardur beim Start über die Windows-BAT nach
+`backend/logs/mcp-image.log`. Die Konsole zeigt dieselben Meldungen mit
+`MCP_IMAGE`. Die Datei rotiert täglich und bei 2 MB. Für die komprimierten
+Archive gelten sieben Tage und insgesamt 14 MB als Obergrenzen.
+
+Vom Serverordner aus lässt sich ein Versuch in PowerShell verfolgen.
+
+```powershell
+Get-Content .\backend\logs\mcp-image.log -Tail 60 -Wait
+```
+
+Servermeldungen einer Anfrage teilen sich eine `request`-ID. Beim Abruf
+des HTML entspricht sie der `resource`-ID der nachfolgenden Widgetmeldungen.
+`client` unterscheidet mehrere Fenster mit derselben Ressource. Die Zeit
+`elapsedMs` zählt ab Anfragebeginn bzw. ab Skriptstart. Clientmeldungen
+können verzögert oder in anderer Reihenfolge eintreffen. Auswahl und Upload
+sind eigene Anfragen. Bei mehreren Nutzern ist eine Zuordnung allein über
+die Uhrzeit unsicher.
+
+| Beobachtung | Bedeutung |
+|---|---|
+| `stage=auth outcome=http_401` | Pardur hat die Anmeldung abgelehnt. |
+| `stage=picker_response outcome=ok` | Pardur hat die Artikeldaten bereitgestellt. Die Anzeige ist noch unbestätigt. |
+| `stage=resource_v6 outcome=ok` | Pardur hat das HTML bereitgestellt. ChatGPT kann auch eine ältere Kopie aus dem Cache nutzen. |
+| `boot`, `init_sent`, dann `init_pending` | Nach 3,5 Sekunden wartet das Widget noch auf die Antwort. Das beobachtete ChatGPT-Limit liegt bei fünf Sekunden. |
+| `init_reply`, `initialized` | Die Antwort kam an und das Widget hat die Bestätigung abgesendet. Der Empfang bei ChatGPT ist damit nicht bewiesen. |
+| `article_timeout` oder `invalid_article` | Artikeldaten fehlen oder sind ungültig. |
+| `no_files`, `local_only`, `ready` | Dateifunktionen fehlen noch, nur lokale Auswahl ist möglich oder die Bibliothek ist verfügbar. |
+| `selection_error`, `file_error` | Auswahl oder Vorschau ist fehlgeschlagen bzw. der Dateizugriff scheiterte vor dem Absenden. |
+| `operation=upload` | Der letzte Schritt grenzt den Fehler auf Zugriff, Validierung, Download oder Speicherung ein. `stage=stored` bedeutet, dass der Speichervorgang zurückgekehrt ist. |
+| `uncertain` | Keine verlässliche Bestätigung. Vor einem weiteren Upload den Artikel prüfen. |
+
+Der Server protokolliert nach erfolgreicher Rechteprüfung die Artikel-ID.
+Die Diagnose sendet über HTTPS feste Ereigniscodes, Funktionsmerkmale, Zufallskennungen und Laufzeiten
+ohne Cookies an `/mcp/widget-events`. Nur ein authentifizierter HTTPS-Ressourcenabruf
+liefert einen Meldeschlüssel. Er gilt maximal eine Stunde und für 128 Meldungen.
+Pardur hält höchstens 512 Schlüssel im Speicher. Ein Neustart verwirft sie.
+Bildinhalte, Artikeltexte, Dateinamen, Downloadlinks, Meldeschlüssel und
+Zugangsdaten gehören nicht ins Diagnoseprotokoll.
+
+Fehlende Clientmeldungen beweisen keinen Skriptfehler. Auch eine blockierte
+Verbindung, ein abgelaufener Schlüssel oder zwischengespeichertes HTML kommen
+infrage. Die Browserkonsole enthält dieselben Ereigniscodes unter `MCP_IMAGE`
+auf der Stufe Info. Die Rückmeldung ist unabhängig vom Upload.

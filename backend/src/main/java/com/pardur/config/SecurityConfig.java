@@ -92,6 +92,7 @@ public class SecurityConfig {
                 .requestMatchers("/", "/index.html", "/js/**", "/css/**", "/vendor/**", "/favicon.ico", "/world/**", "/ideas", "/ideas/**").permitAll()
                 .requestMatchers("/mcp", "/oauth-register", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp").permitAll()
                 .requestMatchers("/api/mcp/token").authenticated()
+                .requestMatchers(HttpMethod.POST, "/mcp/widget-events").permitAll()
                 .requestMatchers("/api/login", "/api/logout", "/api/auth/status", "/api/auth/change-password").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/items/**").permitAll()
                 .requestMatchers(HttpMethod.GET,    "/api/worlds").permitAll()

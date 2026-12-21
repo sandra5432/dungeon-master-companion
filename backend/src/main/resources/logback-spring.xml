@@ -1,0 +1,20 @@
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <root level="INFO"><appender-ref ref="CONSOLE"/></root>
+    <springProfile name="prod">
+        <appender name="WIKI_IMAGE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>logs/mcp-image.log</file>
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <fileNamePattern>logs/mcp-image.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <maxFileSize>2MB</maxFileSize>
+                <maxHistory>7</maxHistory>
+                <totalSizeCap>14MB</totalSizeCap>
+            </rollingPolicy>
+            <encoder><pattern>%date{ISO8601} %msg%n</pattern></encoder>
+        </appender>
+        <logger name="com.pardur.mcp.image" level="INFO">
+            <appender-ref ref="WIKI_IMAGE"/>
+        </logger>
+    </springProfile>
+</configuration>

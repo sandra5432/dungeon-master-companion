@@ -68,7 +68,8 @@ class McpOAuthIntegrationTest {
     }
 
     @Test
-    void authorizationCodeFlowWithIsolatedLoginAndPkce() throws Exception {
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void authorizationCodeFlowWithIsolatedLoginAndPkce(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
         User u = user(true);
         var registration = mvc.perform(proxy(post("/oauth-register"))
                         .contentType("application/json").content("""
@@ -127,6 +128,32 @@ class McpOAuthIntegrationTest {
         var tokens = new com.fasterxml.jackson.databind.ObjectMapper().readTree(exchange.getResponse().getContentAsString());
         String token = tokens.get("access_token").asText();
         String refresh = tokens.get("refresh_token").asText();
+        var resource = mvc.perform(proxy(post("/mcp")).header("Authorization","Bearer " + token)
+                .contentType("application/json").content("""
+                {"jsonrpc":"2.0","id":9,"method":"resources/read","params":{"uri":"ui://pardur/wiki-image-v6.html"}}
+                """)).andExpect(status().isOk()).andReturn().getResponse();
+        var widgetHtml = new com.fasterxml.jackson.databind.ObjectMapper().readTree(resource.getContentAsByteArray())
+                .at("/result/contents/0/text").asText();
+        var key = java.util.regex.Pattern.compile("const reportKey = '([a-f0-9-]{36})'").matcher(widgetHtml);
+        org.junit.jupiter.api.Assertions.assertTrue(key.find());
+        var signal = " 0123456789ab init_pending 3500";
+        for (String body : java.util.List.of(java.util.UUID.randomUUID() + signal, key.group(1) + signal,
+                key.group(1) + " 0123456789ab capabilities 120 100011",
+                key.group(1) + " 0123456789ab capabilities 130 111001",
+                key.group(1) + " 0123456789ab capabilities 140 111002",
+                key.group(1) + " 0123456789ab private_caption 100", key.group(1) + signal + "\nforged")) {
+            mvc.perform(proxy(post("/mcp/widget-events")).contentType("text/plain;charset=UTF-8").content(body))
+                    .andExpect(status().isNoContent());
+        }
+        var logs = output.getOut().lines().filter(line -> line.contains("MCP_IMAGE")).toList();
+        org.junit.jupiter.api.Assertions.assertEquals(2, logs.stream().filter(l -> l.contains("window.openai=")).count());
+        org.junit.jupiter.api.Assertions.assertTrue(logs.stream().anyMatch(l -> l.contains(
+                "status=BIBLIOTHEK_FEHLT window.openai=JA selectFiles=NEIN getFileDownloadUrl=NEIN uploadFile=NEIN callTool=JA mcpBridge=JA")));
+        org.junit.jupiter.api.Assertions.assertTrue(logs.stream().anyMatch(l -> l.contains("status=BIBLIOTHEK_VERFUEGBAR")));
+        org.junit.jupiter.api.Assertions.assertEquals(1, logs.stream().filter(line ->
+                line.contains("client=0123456789ab event=init_pending elapsedMs=3500")).count());
+        org.junit.jupiter.api.Assertions.assertFalse(logs.stream().anyMatch(line ->
+                line.contains(key.group(1)) || line.contains(token) || line.contains("private_caption")));
         mvc.perform(proxy(post("/mcp")).header("Authorization", "Bearer " + token)
                         .contentType("application/json").content("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))
                                 .andExpect(status().isOk()).andExpect(jsonPath("$.result.tools.length()").value(7));

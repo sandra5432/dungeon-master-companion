@@ -41,7 +41,7 @@ public class McpFileDownloader {
                         uri = uri.resolve(location);
                         continue;
                     }
-                    if (status != 200) throw invalid("Image download failed or expired; attach the file again");
+                if (status != 200) throw invalid("Image download failed or expired");
                     if (connection.getContentLengthLong() > maxBytes) throw invalid("Image exceeds upload limit");
                     try (var in = connection.getInputStream()) {
                         var out = new java.io.ByteArrayOutputStream();

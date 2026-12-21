@@ -32,6 +32,36 @@ async function openWidget(page, mode) {
   return errors;
 }
 
+for (const mode of ['version omitted', 'early result', 'opaque origin']) {
+  test('MCP startup: ' + mode, async ({page}) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.evaluate(({widget,mode}) => {
+      const frame = document.createElement('iframe');
+      frame.sandbox = 'allow-scripts';
+      window.methods = [];
+      window.addEventListener('message', ({source,data}) => {
+        if (source !== frame.contentWindow) return;
+        window.methods.push(data.method);
+        const send = body => source.postMessage({jsonrpc:'2.0',...body}, '*');
+        const article = () => send({method:'ui/notifications/tool-result',
+          params:{structuredContent:{id:42,title:'Tor',world:'Testwelt'}}});
+        if (data.method === 'ui/initialize') {
+          if (mode === 'early result') article();
+          send({id:data.id,result:mode === 'version omitted' ? {} : {protocolVersion:'2026-01-26'}});
+        }
+        if (data.method === 'ui/notifications/initialized' && mode !== 'early result') article();
+      });
+      frame.srcdoc = widget;
+      document.body.append(frame);
+    }, {widget,mode});
+    await expect(page.frameLocator('iframe').locator('#article')).toHaveText('Tor',{timeout:2000});
+    expect(await page.evaluate(() => window.methods)).toEqual(['ui/initialize','ui/notifications/initialized']);
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const width of [390, 1280]) {
   test('MCP iframe handshake and delayed host extensions at ' + width, async ({page}) => {
     const errors = [];
@@ -164,6 +194,47 @@ test('Switching article discards the previous selection',async ({page})=>{
   await expect(page.locator('#caption')).toHaveValue('');
 });
 
+test('Widget reports a stalled host before five seconds without blocking readiness', async ({page}) => {
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now()+2000));
+  await page.route('https://widget.test/', route => route.fulfill({contentType:'text/html',body:'<body></body>'}));
+  await page.goto('https://widget.test/');
+  await page.evaluate(html => {
+    const frame = document.createElement('iframe');
+    window.events = [];
+    window.addEventListener('message', ({source,data}) => {
+      if (source !== frame.contentWindow) return;
+      if (data.method === 'ui/initialize') window.reply = () => source.postMessage({jsonrpc:'2.0',id:data.id,result:{}},'*');
+      if (data.method === 'ui/notifications/initialized') window.ready = true;
+    });
+    frame.srcdoc = '<script>window.fetch = (url,options) => {parent.events.push(options);return Promise.reject(Error())}</script>' + html;
+    document.body.append(frame);
+  }, widget.replace('__REPORT_KEY__','00000000-0000-0000-0000-000000000000'));
+  await expect.poll(()=>page.evaluate(()=>!!window.reply)).toBe(true);
+  await page.clock.fastForward(3600);
+  const events = await page.evaluate(()=>window.events);
+  expect(events.map(e=>e.body.split(' ')[2])).toEqual(['boot','init_sent','capabilities','init_pending']);
+  for (const e of events) {
+    expect(e.credentials).toBe('omit');
+    expect(e.body).toMatch(/^[a-f0-9-]{36} [a-f0-9]{12} [a-z_]+ \d+( 000000)?$/);
+  }
+  await page.evaluate(()=>window.reply());
+  await expect.poll(()=>page.evaluate(()=>window.ready)).toBe(true);
+  const frame = page.frameLocator('iframe');
+  await frame.locator('summary').click();
+  await expect(frame.locator('#diagnosis')).toContainText('selectFiles=NEIN');
+  await expect(frame.locator('#diagnosis')).toContainText('mcpBridge=JA');
+  await page.evaluate(()=>{
+    const child=document.querySelector('iframe').contentWindow;
+    child.openai={selectFiles(){}, getFileDownloadUrl(){},token:'private-canary'};
+    for(let i=0;i<2;i++) child.dispatchEvent(new child.Event('openai:set_globals'));
+  });
+  await expect(frame.locator('#diagnosis')).toContainText('selectFiles=JA');
+  const reports = await page.evaluate(()=>window.events.map(e=>e.body));
+  expect(reports.filter(s=>s.includes(' capabilities ')).map(s=>s.split(' ').pop())).toEqual(['000000','000001','111001']);
+  expect(reports.join()).not.toContain('private-canary');
+});
+
 for (const invalid of [true,false]) {
   test('Host without '+(invalid?'valid handshake':'article'),async ({page})=>{
     await page.clock.install();
@@ -173,7 +244,7 @@ for (const invalid of [true,false]) {
       window.addEventListener('message',({source,data})=>{
         if(source!==frame.contentWindow)return;
         if(data.method==='ui/initialize')source.postMessage({jsonrpc:'2.0',id:data.id,
-          result:invalid?{}:{protocolVersion:'2026-01-26'}},'*');
+          ...(invalid ? {error:{code:-32602,message:'Unsupported version'}} : {result:{protocolVersion:'2026-01-26'}})},'*');
         if(data.method==='ui/notifications/initialized')window.ready=true;
       });
       frame.srcdoc=widget;
@@ -185,6 +256,7 @@ for (const invalid of [true,false]) {
       await page.clock.fastForward(16000);
     }
     await expect(frame.getByRole('status')).toContainText(invalid?'nicht initialisiert':'Kein Wiki-Eintrag');
+    expect(await page.evaluate(()=>window.ready)).toBe(!invalid);
     await expect(frame.locator('#send')).toBeDisabled();
   });
 }

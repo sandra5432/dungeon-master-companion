@@ -35,9 +35,12 @@ public class McpController {
     private final McpFileDownloader downloader;
     private final ObjectMapper mapper;
     private final Validator validator;
+    private final McpWidgetDiagnostics diagnostics;
 
     public McpController(McpAccessService access, McpOAuthAuthorizations oauth, WikiService wiki, WorldService worlds,
-                         ObjectMapper mapper, Validator validator, WikiImageService images, McpFileDownloader downloader) {
+                         ObjectMapper mapper, Validator validator, WikiImageService images, McpFileDownloader downloader,
+                         McpWidgetDiagnostics diagnostics) {
+        this.diagnostics = diagnostics;
         this.access = access; this.oauth = oauth; this.wiki = wiki; this.worlds = worlds;
         this.mapper = mapper; this.validator = validator; this.images = images; this.downloader = downloader;
     }
@@ -69,11 +72,42 @@ public class McpController {
     /** Accepts MCP JSON-RPC messages over stateless HTTP, using only dedicated bearer credentials. */
     @PostMapping(value = "/mcp", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> rpc(HttpServletRequest request, @RequestBody JsonNode msg) {
+        String operation = switch (msg.path("method").asText()) {
+            case "resources/read" -> "resource";
+            case "tools/call" -> switch (msg.path("params").path("name").asText()) {
+                case "choose_wiki_image" -> "picker";
+                case "attach_wiki_image" -> "upload";
+                default -> null;
+            };
+            default -> null;
+        };
+        if (operation == null) return dispatch(request, msg, null);
+        var trace = new ImageTrace();
+        long start = System.nanoTime();
+        McpWidgetDiagnostics.LOG.info("MCP_IMAGE request={} operation={} stage=start", trace.id, operation);
+        try {
+            return dispatch(request, msg, trace);
+        } finally {
+            McpWidgetDiagnostics.LOG.info("MCP_IMAGE request={} operation={} stage={} outcome={} elapsedMs={} articleId={}",
+                    trace.id, operation, trace.stage, trace.outcome, (System.nanoTime() - start) / 1_000_000, trace.articleId);
+        }
+    }
+
+    private static final class ImageTrace {
+        final String id = java.util.UUID.randomUUID().toString().substring(0, 12);
+        String stage = "auth";
+        Integer articleId;
+        String outcome = "error";
+    }
+
+    private ResponseEntity<?> dispatch(HttpServletRequest request, JsonNode msg, ImageTrace trace) {
         Authentication auth;
         try { auth = authenticate(request); }
         catch (ResponseStatusException e) {
+            if (trace != null) trace.outcome = "http_" + e.getStatusCode().value();
             return ResponseEntity.status(e.getStatusCode()).header("WWW-Authenticate", challenge()).build();
         }
+        if (trace != null) trace.stage = "rpc";
         if (!msg.isObject() || !"2.0".equals(msg.path("jsonrpc").asText()) || !msg.path("method").isTextual())
             return error(msg, -32600, "Invalid request");
         String method = msg.path("method").asText();
@@ -85,10 +119,16 @@ public class McpController {
                         "instructions", McpImageWidget.IMAGE_SOURCE,
                         "capabilities", Map.of("tools", Map.of(), "resources", Map.of()), "serverInfo", Map.of("name", "pardur", "version", "1.0"));
                 case "resources/list" -> McpImageWidget.list();
-                case "resources/read" -> McpImageWidget.read(params.path("uri").asText());
+                case "resources/read" -> {
+                    trace.stage = "resource_v6";
+                    var widget = McpImageWidget.read(params.path("uri").asText(), trace.id,
+                            McpTransport.https(request) ? diagnostics : null);
+                    trace.outcome = "ok";
+                    yield widget;
+                }
                 case "ping" -> Map.of();
                 case "tools/list" -> Map.of("tools", tools());
-                case "tools/call" -> call(params, auth);
+                case "tools/call" -> call(params, auth, trace);
                 default -> null;
             };
             return result == null ? error(msg, -32601, "Method not found")
@@ -142,13 +182,18 @@ public class McpController {
                 ? mapper.nullNode() : msg.path("id"), "error", Map.of("code", code, "message", message)));
     }
 
-    private Object call(JsonNode params, Authentication auth) {
+    private Object call(JsonNode params, Authentication auth, ImageTrace trace) {
         JsonNode a = params.path("arguments");
         try {
             if ("choose_wiki_image".equals(params.path("name").asText())) {
+                trace.stage = "access";
                 int entryId = id(a, "id");
                 images.requireUploadAccess(entryId, auth);
-                return McpImageWidget.open(wiki.get(entryId, auth), a.path("caption").asText(""));
+                trace.articleId = entryId;
+                trace.stage = "picker_response";
+                var picker = McpImageWidget.open(wiki.get(entryId, auth), a.path("caption").asText(""));
+                trace.outcome = "ok";
+                return picker;
             }
             Object data = switch (params.path("name").asText()) {
                 case "list_worlds" -> worlds.getAllWorlds(auth).stream()
@@ -162,36 +207,55 @@ public class McpController {
                     yield wiki.update(id(a, "id"), valid(body, UpdateWikiEntryRequest.class), auth);
                 }
                 case "attach_wiki_image" -> {
+                    trace.stage = "access";
                     int entryId = id(a, "id");
                     images.requireUploadAccess(entryId, auth);
+                    trace.articleId = entryId;
+                    trace.stage = "validation";
                     if (!List.of("chat", "attachment").contains(a.path("source").asText()))
                         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, McpImageWidget.IMAGE_SOURCE);
                     JsonNode file = a.path("file");
+                    if (file.isMissingNode() || file.isNull()) {
+                        trace.stage = "file_missing";
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "IMAGE_FILE_MISSING: The connector supplied no file. Nothing saved.");
+                    }
                     if (!file.isObject() || !file.path("file_id").isTextual()
-                            || file.path("file_id").asText().isBlank() || !file.path("download_url").isTextual())
-                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, McpImageWidget.FALLBACK);
+                            || file.path("file_id").asText().isBlank() || !file.path("download_url").isTextual()
+                            || file.path("download_url").asText().isBlank()) {
+                        trace.stage = "file_invalid";
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "IMAGE_FILE_INVALID: Expected non-empty file_id and download_url. Nothing saved.");
+                    }
                     String caption = a.path("caption").asText(null);
                     if (caption != null && caption.length() > 255)
                         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Caption exceeds 255 characters");
                     byte[] bytes;
+                    trace.stage = "download";
                     try { bytes = downloader.download(file.path("download_url").asText(), 10 * 1024 * 1024); }
                     catch (ResponseStatusException e) {
-                        throw new ResponseStatusException(e.getStatusCode(), e.getReason() + ". " + McpImageWidget.FALLBACK);
+                        throw new ResponseStatusException(e.getStatusCode(), "IMAGE_DOWNLOAD_FAILED: " + e.getReason());
                     }
+                    trace.stage = "store";
                     var attached = images.uploadFromChat(entryId, bytes, caption, auth);
+                    trace.stage = "stored";
                     yield Map.of("entryId", entryId, "image", attached.image(), "fileName", attached.fileName(),
                             "contentType", "image/webp");
                 }
                 default -> throw new IllegalArgumentException("Unknown tool");
             };
             var content = List.of(Map.of("type", "text", "text", mapper.writeValueAsString(data)));
-            if ("attach_wiki_image".equals(params.path("name").asText()))
+            if (trace != null) {
+                trace.outcome = "ok";
                 return Map.of("content", content, "structuredContent", data);
+            }
             return Map.of("content", content);
         } catch (ResponseStatusException e) {
+            if (trace != null) trace.outcome = "http_" + e.getStatusCode().value();
             return Map.of("isError", true, "content", List.of(Map.of("type", "text",
                     "text", e.getReason() != null ? e.getReason() : "Request denied.")));
         } catch (Exception e) {
+            if (trace != null) trace.outcome = e.getClass().getSimpleName();
             return Map.of("isError", true, "content", List.of(Map.of("type", "text",
                     "text", "Tool failed: invalid arguments or insufficient permissions.")));
         }

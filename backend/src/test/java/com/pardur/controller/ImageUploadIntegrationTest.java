@@ -74,7 +74,7 @@ class ImageUploadIntegrationTest {
                 .filter(t -> "attach_wiki_image".equals(t.path("name").asText())).findFirst().orElseThrow();
         assertThat(tool.path("_meta").path("openai/fileParams")).isEqualTo(mapper.readTree("[\"file\"]"));
         assertThat(tool.path("_meta").path("openai/widgetAccessible").asBoolean()).isTrue();
-        assertThat(tool.path("description").asText()).contains("choose_wiki_image");
+        assertThat(tool.path("description").asText()).contains("source=chat").doesNotContain("choose_wiki_image");
         var file = tool.at("/inputSchema/properties/file");
         assertThat(file.path("type").asText()).isEqualTo("object");
         assertThat(file.path("required")).isEqualTo(mapper.readTree("[\"download_url\",\"file_id\"]"));
@@ -101,13 +101,13 @@ class ImageUploadIntegrationTest {
                 .content("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/list\"}"))
                 .andReturn().getResponse().getContentAsString();
         String uri = mapper.readTree(list).at("/result/resources/0/uri").asText();
-        assertThat(uri).startsWith("ui://");
-        for (String resource : java.util.List.of(uri, "file:///application.yml")) {
+        assertThat(uri).isEqualTo("ui://pardur/wiki-image-v6.html");
+        for (String resource : java.util.List.of(uri, "ui://pardur/wiki-image-v5.html", "ui://pardur/wiki-image-v4.html", "ui://pardur/wiki-image-v3.html", "file:///application.yml")) {
             var read = mvc.perform(post("/mcp").header("Authorization", bearer).contentType("application/json")
                     .content(mapper.writeValueAsString(Map.of("jsonrpc","2.0","id",1,"method","resources/read",
                             "params",Map.of("uri",resource)))));
-            if (resource.equals(uri)) {
-                read.andExpect(jsonPath("$.result.contents[0].mimeType").value("text/html;profile=mcp-app"))
+            if (resource.startsWith("ui://")) {
+                read.andExpect(jsonPath("$.result.contents[0].uri").value(resource)).andExpect(jsonPath("$.result.contents[0].mimeType").value("text/html;profile=mcp-app"))
                     .andExpect(jsonPath("$.result.contents[0].text").value(org.hamcrest.Matchers.containsString("selectFiles")));
             } else read.andExpect(jsonPath("$.error").exists());
         }
@@ -115,7 +115,8 @@ class ImageUploadIntegrationTest {
     }
 
     @Test
-    void expiredDirectFileOffersPickerWithoutWriting() throws Exception {
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void expiredDirectFileReportsDownloadFailureWithoutPicker(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
         var owner = user("USER");
         var entry = entry(world(), owner);
         String url = "https://files.oaiusercontent.com/expired";
@@ -126,8 +127,11 @@ class ImageUploadIntegrationTest {
         mvc.perform(post("/mcp").header("Authorization","Bearer " + access.issue(owner.getId()))
                         .contentType("application/json").content(rpc("attach_wiki_image", args)))
                 .andExpect(jsonPath("$.result.isError").value(true))
-                .andExpect(jsonPath("$.result.content[0].text").value(org.hamcrest.Matchers.containsString("choose_wiki_image")));
+                .andExpect(jsonPath("$.result.content[0].text").value("IMAGE_DOWNLOAD_FAILED: Expired"));
         verify(downloader).download(url, 10 * 1024 * 1024);
+        assertThat(output.getOut().lines().filter(line -> line.contains("MCP_IMAGE")).toList().toString())
+                .contains("operation=upload stage=download outcome=http_400")
+                .doesNotContain(url, "file-test", "Expired", "Bearer");
     }
 
     @Test
@@ -276,6 +280,35 @@ class ImageUploadIntegrationTest {
                     .andExpect(jsonPath("$.images[0].caption").value("Library"))
                     .andExpect(jsonPath("$.body").value("Keep this body"));
         } finally { browser.destroyForcibly(); }
+    }
+
+    @Test
+    void directTransferRequiresConnectorFileBeforeWriting() throws Exception {
+        var owner = user("USER");
+        var article = entry(world(), owner);
+        String bearer = "Bearer " + access.issue(owner.getId());
+        var tools = mcpResult(bearer, """
+                {"jsonrpc":"2.0","id":1,"method":"tools/list"}
+                """).at("/result/tools");
+        for (var tool : tools) {
+            if ("attach_wiki_image".equals(tool.path("name").asText())) {
+                assertThat(tool.at("/inputSchema/required")).isEqualTo(mapper.readTree("[\"id\",\"source\"]"));
+                assertThat(tool.at("/inputSchema/properties/file/description").asText()).contains("automatically");
+            }
+        }
+        var args = new java.util.HashMap<String,Object>();
+        args.put("id", article.getId());
+        args.put("source", "chat");
+        for (String code : java.util.List.of("IMAGE_FILE_MISSING", "IMAGE_FILE_INVALID")) {
+            mvc.perform(post("/mcp").header("Authorization", bearer).contentType("application/json")
+                            .content(rpc("attach_wiki_image", args)))
+                    .andExpect(jsonPath("$.result.isError").value(true))
+                    .andExpect(jsonPath("$.result.content[0].text").value(org.hamcrest.Matchers.startsWith(code)));
+            args.put("file", Map.of("file_id","test","download_url"," "));
+        }
+        verifyNoInteractions(downloader);
+        mvc.perform(get("/api/wiki/"+article.getId()).with(httpBasic(owner.getUsername(),"test-only")))
+                .andExpect(jsonPath("$.images.length()").value(0));
     }
 
     private com.fasterxml.jackson.databind.JsonNode mcpResult(String bearer, String message) throws Exception {

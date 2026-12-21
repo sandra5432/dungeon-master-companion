@@ -41,9 +41,53 @@ img { width:100%; height:165px; object-fit:contain; background:var(--soft); bord
 <div class="actions"><button id="cancel">Abbrechen</button><button id="send" disabled>Ins Wiki hochladen</button></div>
 </fieldset>
 <p role="status" id="status">Warte auf den Wiki-Eintrag …</p>
+<details><summary>Diagnose · v6</summary><pre id="diagnosis" style="white-space:pre-wrap"></pre></details>
 </main>
 <script>
+(() => {
 'use strict';
+// Fixed diagnostic codes only. No article, file, URL, host response or exception data.
+const started = Date.now();
+const reportKey = '__REPORT_KEY__';
+let client;
+try { client = window.crypto.randomUUID().replaceAll('-', '').slice(0,12); } catch {}
+const historyLines = [];
+function report(code, flags = '') {
+  try {
+    const elapsed = Math.max(0, Date.now() - started);
+    const line = elapsed + ' ms ' + code;
+    historyLines.push(line);
+    if (historyLines.length > 20) historyLines.shift();
+    console.info('[MCP_IMAGE]', client, line, flags);
+    showDiagnosis();
+    if (!client || reportKey.startsWith('__')) return;
+    void fetch('__REPORT_URL__', {
+      method:'POST', mode:'no-cors', credentials:'omit', referrerPolicy:'no-referrer',
+      redirect:'error', keepalive:true, body:[reportKey,client,code,elapsed,...(flags ? [flags] : [])].join(' ')
+    }).catch(() => {});
+  } catch { /* Diagnostics must never interrupt the handshake or upload. */ }
+}
+let lastFlags = '', capabilityText = '';
+function showDiagnosis() {
+  document.getElementById('diagnosis').textContent =
+    ['MCP_IMAGE v6 · ' + (client || 'ohne Client-ID'), capabilityText, ...historyLines].join('\n');
+}
+function reportCapabilities(host) {
+  const features = {
+    'window.openai': !!host,
+    selectFiles: typeof host?.selectFiles === 'function',
+    getFileDownloadUrl: typeof host?.getFileDownloadUrl === 'function',
+    uploadFile: typeof host?.uploadFile === 'function',
+    callTool: typeof host?.callTool === 'function',
+    mcpBridge: bridgeReady
+  };
+  const flags = Object.values(features).map(Number).join('');
+  if (flags === lastFlags) return;
+  lastFlags = flags;
+  capabilityText = Object.entries(features).map(([name,on]) => name + '=' + (on ? 'JA' : 'NEIN')).join('\n');
+  report('capabilities', flags);
+}
+report('boot');
 /** Returns a widget element by ID. */
 const el = id => document.getElementById(id);
 const panel = el('panel'), send = el('send'), statusLine = el('status'), preview = el('preview');
@@ -51,7 +95,7 @@ let article, selected, finished = false;
 
 let bridgeReady = false, rpcId = 0, busy = false, hostOrigin = '*';
 const pending = new Map();
-let articleTimer, bridgeArticle;
+let articleTimer, bridgeArticle, earlyResult;
 
 /** Bound optional host operations even if the host never resolves its promise. */
 async function bounded(operation, ms = 30000) {
@@ -93,35 +137,50 @@ function receiveHost(event) {
     pending.delete(message.id);
     if (message.error) request.reject(message.error);
     else request.resolve(message.result);
-  } else if (bridgeReady && message.method === 'ui/notifications/tool-result') {
-    const data = message.params?.structuredContent;
-    if (message.params?.isError || !validTarget(data)) {
-      if (!finished) finish('Ungültiger Wiki-Eintrag. Bitte die Bildauswahl neu öffnen.');
-      return;
-    }
-    bridgeArticle = data;
-    initialize();
+  } else if (message.method === 'ui/notifications/tool-result') {
+    if (bridgeReady) acceptArticle(message.params);
+    else { earlyResult = message; report('early_result'); }
   }
+}
+
+/** Only apply a buffered result after the parent has acknowledged initialization. */
+function acceptArticle(params) {
+  if (params?.isError || !validTarget(params?.structuredContent)) {
+    report('invalid_article');
+    if (!finished) finish('Ungültiger Wiki-Eintrag. Bitte die Bildauswahl neu öffnen.');
+    return;
+  }
+  bridgeArticle = params.structuredContent;
+  initialize();
 }
 
 /** Announce the widget and complete the required readiness handshake. */
 async function initializeBridge() {
   if (window.parent === window) return;
+  const slow = setTimeout(() => report('init_pending'), 3500);
   try {
-    const result = await requestHost('ui/initialize', {
-      appInfo:{name:'pardur-wiki-image', version:'1.0.0'},
+    const reply = requestHost('ui/initialize', {
+      appInfo:{name:'pardur-wiki-image', version:'6.0.0'},
       appCapabilities:{}, protocolVersion:'2026-01-26'
     });
-    if (result?.protocolVersion !== '2026-01-26') throw Error();
-    bridgeReady = true;
+    report('init_sent');
+    await reply;
+    report('init_reply');
     notifyHost('ui/notifications/initialized', {});
+    bridgeReady = true;
+    report('initialized');
+    if (earlyResult) {
+      acceptArticle(earlyResult.params);
+      earlyResult = undefined;
+    }
     if (!article) waitForArticle();
     initialize();
-  } catch {
+  } catch (error) {
+    report(error?.message === 'Host timeout' ? 'init_timeout' : 'init_error');
     if (finished || busy || (article && window.openai?.callTool)) return;
     clearTimeout(articleTimer);
     statusLine.textContent = 'Die Verbindung zum ChatGPT-Widget konnte nicht initialisiert werden.';
-  }
+  } finally { clearTimeout(slow); }
 }
 
 /** Only accept a concrete article from the picker result. */
@@ -134,7 +193,10 @@ function validTarget(data) {
 function waitForArticle() {
   clearTimeout(articleTimer);
   articleTimer = setTimeout(() => {
-    if (!article && !finished) statusLine.textContent = 'Kein Wiki-Eintrag empfangen. Bitte die Bildauswahl neu öffnen.';
+    if (!article && !finished) {
+      report('article_timeout');
+      statusLine.textContent = 'Kein Wiki-Eintrag empfangen. Bitte die Bildauswahl neu öffnen.';
+    }
   }, 15000);
 }
 
@@ -142,6 +204,7 @@ function waitForArticle() {
 function initialize() {
   if (finished) return;
   const host = window.openai;
+  reportCapabilities(host);
   const current = bridgeArticle || host?.toolOutput;
   if (validTarget(current) && current.id !== article?.id) {
     if (busy) {
@@ -151,6 +214,7 @@ function initialize() {
     clearTimeout(articleTimer);
     clearSelection();
     article = {...current};
+    report('article');
     el('article').textContent = article.title;
     el('world').textContent = article.world + ' · Artikel #' + article.id;
     el('caption').value = article.caption || '';
@@ -160,16 +224,20 @@ function initialize() {
   el('local').hidden = typeof host?.uploadFile !== 'function';
   panel.disabled = !host?.getFileDownloadUrl || (!bridgeReady && !host?.callTool) ||
     (el('library').hidden && el('local').hidden);
+  const availability = panel.disabled ? 'no_files' : el('library').hidden ? 'local_only' : 'ready';
+  if (availability !== lastAvailability) report(availability);
+  lastAvailability = availability;
   if (selected && !panel.disabled) return;
   statusLine.textContent = panel.disabled ? 'Dateiauswahl in diesem Client noch nicht verfügbar.'
     : el('library').hidden ? 'Bibliothek nicht verfügbar. Du kannst eine lokale Datei wählen.'
     : 'Ein Bild auswählen – maximal 10 MB';
 }
+let lastAvailability;
 window.addEventListener('message', receiveHost);
 window.addEventListener('openai:set_globals', initialize);
 waitForArticle();
-initialize();
 initializeBridge();
+initialize();
 
 /** Use the standard widget bridge for tool calls, preserving legacy host support. */
 function callImageTool(args) {
@@ -179,6 +247,7 @@ function callImageTool(args) {
 
 /** Resolve a fresh temporary URL without exposing it in status messages. */
 async function resolveUrl(fileId) {
+  report('file_url');
   const {downloadUrl} = await bounded(window.openai.getFileDownloadUrl({fileId}));
   const url = new URL(downloadUrl);
   if (url.protocol !== 'https:' || url.username || url.password || url.port ||
@@ -200,7 +269,7 @@ function clearSelection() {
 /** Select exactly one file, without writing to Pardur. */
 async function choose(localFile) {
   if (panel.disabled || finished) return;
-  console.debug('[choose] →');
+  report('choose');
   busy = true;
   panel.disabled = true;
   clearSelection();
@@ -215,6 +284,7 @@ async function choose(localFile) {
       const {fileId} = await bounded(window.openai.uploadFile(localFile), 90000);
       choice = {fileId, fileName:localFile.name, mimeType:localFile.type};
     } else {
+      report('library_open');
       const files = await bounded(window.openai.selectFiles(), 90000);
       if (files?.length !== 1) {
         statusLine.textContent = files?.length ? 'Bitte genau ein Bild wählen.' : 'Keine Auswahl.';
@@ -226,14 +296,17 @@ async function choose(localFile) {
     const url = await resolveUrl(choice.fileId);
     if (finished) return;
     preview.src = url;
+    report('decode');
     await bounded(preview.decode());
     if (finished) return;
     preview.hidden = false;
+    report('preview');
     selected = {fileId:choice.fileId, source:localFile ? 'attachment' : 'chat'};
     el('selection').textContent = choice.fileName || 'Ausgewähltes Bild';
     send.disabled = false;
     statusLine.textContent = 'Noch nicht im Wiki gespeichert.';
   } catch {
+    report('selection_error');
     clearSelection();
     if (!finished) statusLine.textContent = 'Bild oder Vorschau nicht verfügbar. Bitte erneut auswählen.';
   } finally {
@@ -255,19 +328,23 @@ async function upload() {
     const file = {file_id:selected.fileId, download_url:await resolveUrl(selected.fileId)};
     if (finished) return;
     submitted = true;
+    report('submit');
     const result = await callImageTool({
       id:article.id, source:selected.source, caption:el('caption').value, file
     });
     if (finished) return;
     if (result?.isError) {
+      report('rejected');
       statusLine.textContent = 'Upload abgelehnt. Bitte Bild und Schreibrechte prüfen.';
       return;
     }
     const data = result?.structuredContent ?? JSON.parse(result.content[0].text);
     if (data.entryId !== article.id || !data.image?.id || !data.fileName) throw Error();
+    report('saved');
     finish('Gespeichert als ' + data.fileName);
   } catch {
     if (finished) return;
+    report(submitted ? 'uncertain' : 'file_error');
     if (submitted) finish('Upload nicht bestätigt. Bitte zuerst den Wiki-Eintrag prüfen.');
     else {
       clearSelection();
@@ -290,7 +367,8 @@ function finish(message) {
 el('library').onclick = () => choose(null);
 el('local').onclick = () => el('file').click();
 el('file').onchange = e => e.target.files[0] && choose(e.target.files[0]);
-el('cancel').onclick = () => finish('Abgebrochen. Kein Bild ins Wiki hochgeladen.');
+el('cancel').onclick = () => { report('cancelled'); finish('Abgebrochen. Kein Bild ins Wiki hochgeladen.'); };
 send.onclick = upload;
+})();
 </script>
 </html>

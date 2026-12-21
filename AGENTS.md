@@ -1,5 +1,30 @@
 # Pardur project instructions
 
+## Explicit consent required for computer control
+
+Never take control of the user's computer without their prior, explicit
+consent for the specific task. This includes background UI automation,
+mouse or keyboard input, switching windows or tabs, and interacting with
+the user's browser or desktop apps. A request to investigate or test
+something alone does not grant consent. Ask first and wait for an explicit
+yes. Stay within the approved scope, stop immediately if interrupted or
+consent is withdrawn, and obtain fresh consent for any later task.
+
+## Core purpose of the Pardur MCP
+
+The user develops ideas, writes text and creates images in ChatGPT, then asks
+ChatGPT to save them directly to the Pardur wiki. Prioritize this workflow in
+all MCP design, implementation, troubleshooting and acceptance tests.
+Never suggest or implement downloading, saving locally, selecting a local
+file or uploading it again as a workaround for content already in ChatGPT.
+Local upload is allowed only as an independent, optional feature for files
+the user chooses to provide from their device. Never propose or implement it
+as a fallback when direct transfer fails. A successful local upload cannot
+satisfy the acceptance criteria for direct transfer from ChatGPT.
+If direct transfer is blocked, explain the limitation and investigate that
+path. Verify success by checking the requested content in the target wiki
+article. Opening a widget alone does not establish success.
+
 ## Database selection for local tests
 
 H2 is optional for quick, targeted tests during development. For full test

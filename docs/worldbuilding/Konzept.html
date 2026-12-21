@@ -1,0 +1,287 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pardur · Worldbuilding-Konzept</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:2rem}body{margin:0;background:#071e2b;color:#e3edf1;font:17px/1.6 system-ui}main{display:grid;grid-template-columns:235px minmax(0,1fr);gap:5vw;max-width:1350px;margin:auto;padding:3rem 4vw}nav{align-self:start;position:sticky;top:2rem;font-size:14px;max-height:90vh;overflow:auto}nav a{display:block;color:#abc4cf;text-decoration:none;padding:.38rem 0}nav a:hover,a{color:#8fefdc}nav b,h1,h2,h3{font-family:Georgia,serif;color:#fff9ea;line-height:1.16}nav b{display:block;font-size:2rem;margin-bottom:1.3rem}h1{font-size:clamp(2.1rem,4vw,3.8rem);margin:0 0 1.4rem}h2{font-size:1.85rem;margin-top:3rem}h3{font-size:1.4rem;margin-top:2rem}p,li{max-width:69ch;overflow-wrap:anywhere}li{margin-bottom:.55rem}strong{color:#fff}table{border-collapse:collapse;font-size:.92rem;width:100%;min-width:560px}th,td{text-align:left;padding:.8rem;vertical-align:top;border-bottom:1px solid #264251}th{background:#183449;color:#96eddb}td:first-child{font-weight:600;min-width:145px}.table{overflow:auto}article{min-width:0}a{text-underline-offset:.2em}figure{margin:2rem 0}img{width:100%;border-radius:12px}figcaption{font-size:.85rem;color:#adc2cb}
+@media(max-width:850px){main{display:block;padding:1.4rem}nav{position:static;max-height:none;margin-bottom:2rem}nav a{display:none}nav b{font-size:1.6rem}body{font-size:16px}}
+@media print{body{color:black;background:white;font-size:10pt}main{display:block;padding:0}nav{display:none}h1,h2,h3,strong,th,a,figcaption{color:black}tr,figure{break-inside:avoid}h2,h3{break-after:avoid}.table{overflow:visible}table{font-size:9pt}}
+</style><main><nav><b>✧ Pardur</b><a href="#s1">1. Was als Entwurf gilt</a><a href="#s2">2. Gemeinsame Bedienung</a><a href="#s3">3. Weltübersicht</a><a href="#s4">4. Wiki als Schreib- und Leseraum</a><a href="#s5">5. Chronik</a><a href="#s6">6. Karte</a><a href="#s7">7. Globales Ideenboard</a><a href="#s8">8. Globaler Marktplatz</a><a href="#s9">9. Machbarkeit mit unverändertem Schema</a><a href="#s10">10. Empfohlene Reihenfolge</a></nav><article><h1>Pardur als Worldbuilding-Plattform</h1>
+<p><strong>Konzeptstand 21. Dezember 2026 · Entscheidungsgrundlage für Desktop und Mobil</strong></p>
+<p>Pardur soll das Erfinden, Schreiben und gemeinsame Erkunden von Homebrew-Welten erleichtern. Ein Satz kann der Anfang eines Ortes sein. Wer „Schloss Flint“ im Text markiert, kann den Artikel anlegen und sofort weiterschreiben. Später führen Karte, Chronik und Wiki zur selben Geschichte.</p>
+<p><strong>Rahmen für den ersten Ausbau</strong><br>Die vorhandene Datenbankstruktur bleibt unverändert. Keine neuen Tabellen, Spalten, Migrationen oder Umschreibungen des Datenbestands. Bestehende Inhalte und Berechtigungen bleiben gültig. Pardur selbst nutzt keine KI. Inhalte aus ChatGPT kommen über MCP. Die Entwürfe verwenden Beispieldaten und zeigen auch langfristige Wünsche.</p>
+<h2 id="s1">1. Was als Entwurf gilt</h2>
+<p>Bei Unterschieden zwischen Bild, Demo und späterer Entscheidung gilt die spätere Entscheidung. Die HTML-Dateien sind getrennte Versuche. Angaben wie Rollen, Verknüpfungen und Speichererfolg in den Demos sind keine Nachweise für das Backend.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Bereich</th>
+<th>Referenz</th>
+<th>Maßgebliche Entscheidung</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Startseite</td>
+<td><a href="Pardur-Marktplatz.html">Marktplatz</a></td>
+<td>Globaler Katalog und kompakte Preisliste</td>
+</tr>
+<tr>
+<td>Welt</td>
+<td><a href="Pardur-Dashboard-Entwurf.png">Dashboard</a></td>
+<td>Gesamte Karte und zuletzt angelegte Inhalte</td>
+</tr>
+<tr>
+<td>Wiki</td>
+<td><a href="Pardur-Atherna-Schieferblau.html">Schieferblau</a> · <a href="Pardur-Atherna-Editor.html">Editor</a></td>
+<td>Artikel im Mittelpunkt, links Variante C, rechts mitlaufendes Inhaltsverzeichnis</td>
+</tr>
+<tr>
+<td>Chronik</td>
+<td><a href="Pardur-Chronik-B.html">Variante B</a></td>
+<td>Erzählende Ansicht mit überlappenden Epochen</td>
+</tr>
+<tr>
+<td>Karte</td>
+<td><a href="Pardur-Karte.html">Interaktive Karte</a></td>
+<td>Erkunden und Bearbeiten getrennt</td>
+</tr>
+<tr>
+<td>Ideen</td>
+<td><a href="Pardur-Ideenboard.html">Ideenboard</a></td>
+<td>Pinnwand und Statusansicht, kompakte Detailaktionen</td>
+</tr>
+</tbody></table></div>
+<p>Die Links beziehen sich auf das lokale Entwurfspaket. Dort liegen auch <a href="Pardur-Wiki-Varianten.png">die drei Varianten der Wiki-Navigation</a>, die <a href="Pardur-Wiki-Leseansicht-Mobile.png">mobile Wiki-Studie</a>, die <a href="Pardur-Ideenboard.png">Pinnwand</a> und die Marktplatzansichten für <a href="Pardur-Marktplatz-1440-catalog.png">Desktop</a> und <a href="Pardur-Marktplatz-390-catalog.png">Handy</a>. Frühere Grafiken illustrieren die Gestaltung. Sie zeigen teilweise ältere Entscheidungen.</p>
+<figure><a href="Pardur-Dashboard-Entwurf.png"><img alt="Studie der Weltübersicht" src="Pardur-Dashboard-Entwurf.png"></a><figcaption>Erste Dashboard-Studie. Für die spätere Umsetzung gelten die festen Navigationsleisten und die Karte ohne Zoom.</figcaption></figure><h2 id="s2">2. Gemeinsame Bedienung</h2>
+<ul>
+<li>Pardur öffnet wie bisher den Marktplatz. Im globalen Header stehen Welten, Ideenboard und Marktplatz. Nur „Welten“ wechselt die Welt. Der Weltname ist eine Überschrift ohne Dropdown.</li>
+<li>Innerhalb einer Welt führt eine zweite Leiste zu Übersicht, Wiki, Chronik und Karte. Beide Leisten bleiben beim Scrollen sichtbar. Mobil liegt die Welt-Navigation unten. Globale Ziele bleiben auch auf der Karte erreichbar. Im expliziten Karten-Vollbild dürfen die Werkzeuge ausblenden.</li>
+<li>Beide Ebenen sind am Inhalt ausgerichtet. Schieferblau B trennt sie durch unterschiedliche Flächen und eine ruhige Markierung des aktiven Bereichs. Alle Welten teilen denselben Stil.</li>
+<li>Dunkler Modus mit schieferblauer Navigation, tiefblauer Lesefläche und mintfarbenen Aktionen. Heller Modus mit warmen, dezenten Pergamenttönen und dunkler Schrift. Der helle Modus hat noch keinen verabschiedeten Bildentwurf.</li>
+<li>Serifenschrift ausschließlich für Überschriften. Fließtext, Menüs und Formulare verwenden eine serifenlose Schrift. Absatztext mit 1 rem, 160 % Zeilenhöhe, 1 rem Abstand danach. Höchstens 75 ch als CSS-Grenze. Die tatsächliche Lesespalte mit der gewählten Schrift auf ungefähr 75 Zeichen oder weniger prüfen. 75 ch garantiert keine feste Zeichenzahl.</li>
+<li>Wenige Rahmen und Trennlinien. Inhalte durch Schriftgröße, Gruppierung und Abstand strukturieren. Bei kleinen Displays bleiben Hauptaktionen erreichbar, ohne Text oder fokussierte Felder zu überdecken.</li>
+<li>Jede Suche bleibt auf ihren Bereich begrenzt. Anmeldung im Dialog, Profil, Benutzerfarbe, Passwortwechsel und bestehende Sitzungsoptionen bleiben erhalten. Nutzer- und Weltverwaltung liegen zentral im Adminbereich. Nutzerverwaltung ausschließlich optisch modernisieren. Weltrechte, Rollen, MCP-Zugänge, Weltkonfiguration und Wiki-ZIP-Export erhalten.</li>
+</ul>
+<h2 id="s3">3. Weltübersicht</h2>
+<p>Die ganze Weltkarte bekommt den größten Platz. Keine Verschiebung und kein Zoom im Dashboard. Nur Marker vom bestehenden Typ <strong>Großer POI</strong> sind sichtbar. Sie öffnen eine Vorschau mit Bild, Artikelanfang und Wiki-Link. „Karte öffnen“ führt zur vollständigen Karte.</p>
+<p>Daneben stehen getrennt die zuletzt <strong>angelegten</strong> Wiki-Artikel und Ereignisse mit Autor und Erstellungszeit. Das Datum im Spiel ist eine eigene Angabe. Ein heute angelegtes Ereignis aus grauer Vorzeit gehört nach oben. Mobil folgen die Listen unter der Karte. Fehlende, deaktivierte oder unzugängliche Inhalte dürfen keine leeren Bedienelemente oder vertraulichen Vorschauen erzeugen.</p>
+<h2 id="s4">4. Wiki als Schreib- und Leseraum</h2>
+<h3>Lesen und finden</h3>
+<p>Links bleibt die Artikelliste mit eigener Scrollfläche wie im Schieferblau-Entwurf. Unter der Suche stehen A–Z, Gruppierung nach Artikeltyp, Hierarchie nach Mutterartikel und Beziehungsgraph als kompakte Symbolleiste. Die zuletzt verwendete Ansicht merken. Typfilter erhalten. Mobil öffnet „Artikel“ die Liste. Ihre Auswahl schließt sie wieder.</p>
+<p>Die Suche berücksichtigt Titel, Text sowie Attributnamen und Werte. Titeltreffer stehen zuerst. Am Desktop erscheint ein kurzer Ausschnitt mit markiertem Treffer, am Handy nur der Titel. Der Graph bietet eine weltweite und eine lokale Ansicht direkter Verbindungen. Keine zusätzliche Farbcodierung nach Beziehungstyp.</p>
+<p><strong>Rechte Spalte von oben nach unten</strong></p>
+<ol>
+<li>Kartenausschnitt nur bei passendem Marker. Ein Klick öffnet die vollständige Karte, zentriert den Marker und hebt ihn hervor.</li>
+<li>Automatisches Inhaltsverzeichnis aus sichtbaren Markdown-Überschriften mit Hierarchie und aktivem Abschnitt. Es bleibt beim Lesen erreichbar. Beim Sprung muss die Überschrift unter beiden festen Leisten sichtbar sein. Mobil bleibt das Inhaltsverzeichnis aufklappbar erreichbar.</li>
+<li>Optionale Eigenschaften mit frei benannten Attributen und Textwerten. Werte dürfen automatisch verlinken.</li>
+<li>Bildergalerie inklusive im Text verwendeter Bilder. Die Reihenfolge ist per Drag &amp; Drop änderbar.</li>
+<li><strong>Verknüpfungen direkt sichtbar</strong>, ohne aufklappbare Gruppen. Vorhandene Artikelverweise, Rückverweise, zugehörige Chronik-Ereignisse und lesbare verknüpfte Ideen unterscheiden. Keine zweite Mini-Chronik. Mobil folgen Zusatzinformationen unter dem Text.</li>
+</ol>
+<h3>Schreiben</h3>
+<ul>
+<li>Direkt im Artikel bearbeiten. Für den ersten Wurf genügen Markdown mit Werkzeugleiste und Vorschau. Visuelle Bearbeitung mit Umschalten bleibt Ziel. Markdown ist das dauerhafte Textformat.</li>
+<li>Titel im Kopfbereich, Artikeltyp direkt darunter. Welt als fester Kontext, übergeordneter Eintrag über eine Suche. Ein schneller neuer Artikel braucht nur die Eingabe eines Titels. Welt und ein gültiger Standardtyp müssen intern gesetzt werden.</li>
+<li>Vorlagen sind freiwillig und weltübergreifend. „Als Vorlage speichern“ übernimmt ausschließlich die Überschriften samt Ebenen. Keine Texte, Bilder oder Eigenschaften. Frei ergänzbare Attribute mit Textwerten können hinzugefügt, bearbeitet, entfernt und umsortiert werden.</li>
+<li>Bekannte Wiki-Titel verlinkt Pardur weiterhin automatisch. Zusätzlich öffnet @ eine Suche, die den gewählten Artikeltitel einsetzt. Unbekannte Wörter bleiben normaler Text. Nur eine bewusste Textmarkierung zeigt das Kontextmenü.</li>
+<li>„Erstellen“ legt den Artikel an, erhält Entwurf, Cursor und Scrollposition und lässt weiterschreiben. „Erstellen &amp; öffnen“ bietet optional einen Seiteneditor. Vorhandene gleichnamige Artikel wiederverwenden. Eine Übersicht „Noch auszuarbeiten“ bleibt offen.</li>
+<li>Vorschau beim Überfahren oder mobilen Antippen mit Titel, Typ, optionalem Bild und formatiertem Anfang des ersten lesbaren Absatzes. „Mehr …“ öffnet den Artikel. Keine separate Kurzbeschreibung.</li>
+<li>Optionales Titelbild mit verschiebbarem Ausschnitt per Maus oder Finger. „Bild einfügen“ setzt ein Bild im Markdown an der Cursorposition ein. „+ Bild“ und „+ Eigenschaft“ ergänzen Inhalte in der Seitenleiste. Ein × direkt am Bild benennt beim Bestätigen das betroffene Bild und die Folgen für Titel und Text.</li>
+<li>Direkte gemeinsame Bearbeitung gemäß bisherigen Rechten. Keine Sperre, Live-Synchronisation oder Versionshistorie. Der letzte erfolgreiche Speichervorgang gewinnt. Vorhandene Spoilerregeln bleiben auf allen Ansichten wirksam.</li>
+</ul>
+<h2 id="s5">5. Chronik</h2>
+<p><strong>Variante B</strong> mit vertikalem Zeitstrahl, ruhiger Buchgestaltung und ausblendbaren Werkzeugen. Leere Zeiträume stauchen und als Zeitsprung kennzeichnen. Epochen haben einen Titel, automatisch zugeteilte und änderbare Farbe sowie zeitliche Grenzen. Ein gleichnamiger Wiki-Artikel verlinkt den Titel. Die Epochen selbst erhalten kein zusätzliches Bild und keinen Beschreibungstext.</p>
+<ul>
+<li>Epochen dürfen sich überschneiden. Parallele Farbbänder zeigen die Zeiträume. Ein Ereignis gehört automatisch zu allen passenden Epochen und erscheint nur einmal.</li>
+<li>Beim Einklappen bleiben Ereignisse sichtbar, die auch zu einer offenen Epoche gehören. Ein Hinweis nennt verborgene Epochen und bietet „Einblenden“ an. × schließt nur den Hinweis. Über „Epochen“ lassen sich Einträge jederzeit wieder einblenden.</li>
+<li>Zeitpunkte und Zeiträume mit Jahreszahlen oder freien Angaben wie „Vor sehr langer Zeit“. Auch freie Anfänge und Enden sind gewünscht. Die Reihenfolge ist bei freien Angaben per Drag &amp; Drop bestimmbar. Die undatierte Ablage bleibt erhalten.</li>
+<li>Filter nach Typ, Tag und Charakter. Normalansicht mit höchstens 200 sichtbaren Zeichen einschließlich Auslassungszeichen. Kompaktansicht ohne Beschreibung. Klick öffnet einen großen Detaildialog, mobil bildschirmfüllend. Bearbeiten in einem separaten Dialog.</li>
+<li>Ereignisse mit Markdown, automatischen Wiki-Links, Bildern und optional mehreren bestehenden POIs. Ereignis im Detaildialog löschen. Epoche im Epocheneditor löschen. Beides mit Bestätigung. Beim Löschen einer Epoche bleiben sämtliche Ereignisse erhalten. Bestehende Deep Links erhalten.</li>
+</ul>
+<h2 id="s6">6. Karte</h2>
+<p>Eine Karte pro Welt. Beim normalen Erkunden kann man zoomen, verschieben und das Vollbild nutzen. Bearbeitungswerkzeuge erscheinen erst im Bearbeitungsmodus. Neue Marker per Klick oder Tippen platzieren. Bestehende Marker dürfen Berechtigte bearbeiten, verschieben und entfernen.</p>
+<ul>
+<li>Durchsuchbare Markerliste mit Fokus auf den gewählten Ort. Nach Markertyp filtern, Namen unabhängig ein- und ausblenden. Bei geringer Vergrößerung kleine POIs und Beschriftungen automatisch zurücknehmen. Kein dauerhaft gespeicherter Zoom oder Kartenausschnitt.</li>
+<li>Desktop zeigt bei Hover die Artikelvorschau. Klick öffnet den verknüpften Wiki-Artikel. Mobil zeigt der erste Tipp die Vorschau mit „Artikel öffnen“. Kein zusätzliches Ereignisfenster am Marker.</li>
+<li>Bei der Anlage bestehende Wiki-Artikel suchen und deren Titel als Beschriftung übernehmen. Alternativ einen neuen Artikel erstellen. Symbole auswählbar machen. Darstellung, Gesinnung und Textoptionen erhalten.</li>
+<li>Raster, Maßstab, Hintergrundverwaltung und Distanzmessung bleiben. Temporäre Routen mit Zwischenpunkten summieren die Teilstrecken. Reisezeit aus Entfernung und Geschwindigkeit berechnen, etwa zu Fuß, zu Pferd oder mit eigenem Wert. Einheiten sichtbar machen. Keine Routenspeicherung.</li>
+</ul>
+<h2 id="s7">7. Globales Ideenboard</h2>
+<p>Pinnwand mit optionalen Bildern und Textauszügen oder Statusansicht mit <strong>Entwurf</strong>, <strong>In Arbeit</strong> und <strong>Vollendet</strong>. Wechsel per Drag &amp; Drop oder Statusauswahl. Tags, Weltfilter, „Nur meine“, Beliebtheit, neueste Ideen, Kompaktansicht, Votes, Kommentare, Aktivität, optionale Fristen mit Überfälligkeitsanzeige und Direktlinks erhalten.</p>
+<p>Der Text steht im Vordergrund. Autor, Status und Votes in einer Zeile. Bearbeiten, Verknüpfen und Erstellen unter ⋯. Leere Verknüpfungsbereiche entfallen. Das Kommentarfeld wächst erst bei Bedarf. Sobald die Welt eindeutig feststeht, verlinken Beschreibung und Kommentare lesbare Wiki-Titel.</p>
+<p>„Artikel erstellen“ und „Ereignis erstellen“ übernehmen auf ausdrückliche Auswahl Titel, Beschreibung und nach Möglichkeit Bilder. Die Idee bleibt mit ihrem Status bestehen. Bestehende Artikel können verknüpft werden. Rückverweise aus dem Wiki zeigen nur zugängliche Ideen. Die bisherige automatische Stub-Erstellung bei „Vollendet“ muss für den manuellen Ablauf abgelöst werden. Ein Statuswechsel allein soll keinen zweiten Artikel erzeugen.</p>
+<h2 id="s8">8. Globaler Marktplatz</h2>
+<p>Startseite mit umschaltbarer Preisliste und bebildertem Katalog. Beide verwenden dieselben Such-, Filter- und Sortierwerte. Suche nach Namen und Tags. Für viele Tags ein Suchfeld mit Mehrfachauswahl und einzeln entfernbaren Chips. Wie bisher reicht mindestens ein ausgewählter Tag. Mindest- und Höchstpreis sowie Sortierung nach Name und Preis erhalten.</p>
+<p>Ein Gegenstand hat einen festen Preis, Tags, optional ein Bild, Beschreibung, externen Link und Wiki-Bezüge. Keine örtliche Verfügbarkeit oder Bindung an eine Welt. Große Detailansicht, Bearbeiten ausschließlich dort. Anlegen, Ändern, Löschen und Markdown-Export wie bisher nur für Admins. Export umfasst alle Gegenstände unabhängig vom Filter.</p>
+<p><strong>Idee zur späteren Prüfung</strong><br>Beim Einfügen einer URL könnten vorhandene Seitenmetadaten bearbeitbare Vorschläge liefern. Kein automatischer Abruf in der ersten Stufe. Vor einer Umsetzung Netzgrenzen, Weiterleitungen, Größenlimits, Herkunft und Nutzungsrechte klären. Die manuelle Eingabe bleibt möglich.</p>
+<h2 id="s9">9. Machbarkeit mit unverändertem Schema</h2>
+<p>Statische Prüfung des Arbeitsstands. Keine Datenbankabfrage, Migration oder Laufzeitprüfung der Anwendung. Die folgenden Stufen unterscheiden sichtbare Gestaltung von dauerhafter Speicherung.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Stufe</th>
+<th>Bedeutung</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>Vorhandene Informationen reichen grundsätzlich. Anpassungen an Oberfläche, API oder Geschäftslogik möglich.</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Ohne Schemaänderung denkbar, setzt einen geprüften Umgang mit Altinhalten oder eine noch offene Produktentscheidung voraus.</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Keine passende dauerhafte Abbildung im geprüften Modell gefunden. In der ersten Stufe zurückstellen.</td>
+</tr>
+</tbody></table></div>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Wunsch</th>
+<th>Stufe</th>
+<th>Befund und Konsequenz</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Navigation, Themes, Lesespalten, Dialoge, Filter, Listen</td>
+<td>A</td>
+<td>Vorhandene Inhalte anders darstellen. Anzeigepräferenzen lokal halten. Rechte nie allein aus sichtbaren Buttons ableiten.</td>
+</tr>
+<tr>
+<td>Weltübersicht</td>
+<td>A</td>
+<td>WikiEntry und TimelineEvent haben createdAt. MapPoi hat Position und Typ. Neueste Einträge dürfen eine angepasste Abfrage benötigen. Den großen POI über den tatsächlichen Typ bestimmen, nicht über die dargestellte Symbolgröße.</td>
+</tr>
+<tr>
+<td>Wiki, Inhaltsverzeichnis, @, Vorschau, lokale Graphansicht</td>
+<td>A</td>
+<td>WikiEntry hat Welt, Titel, Typ, parent und body. Vorhandene Titelverlinkung und Sichtbarkeitsregeln weiterverwenden. Vorlagen direkt aus einer zugänglichen Quelle ableiten ist möglich.</td>
+</tr>
+<tr>
+<td>Gemeinsame Vorlagenbibliothek</td>
+<td>C</td>
+<td>Kein Vorlagenmodell. Eine nur im Browser gespeicherte Liste wäre gerätegebunden. Sie erfüllt keine gemeinsame weltübergreifende Bibliothek.</td>
+</tr>
+<tr>
+<td>Attribute und Bildmetadaten</td>
+<td>B</td>
+<td>Geordnetes YAML-Frontmatter im vorhandenen Markdown-Text ist ein Vorschlag. Vorab Format, Längenlimit, Fehlerfälle, Wiki-Suche, Export und vollständige MCP-Updates prüfen. Keine automatische Umwandlung alter Texte.</td>
+</tr>
+<tr>
+<td>Bilder im Wiki</td>
+<td>A/B</td>
+<td>WikiImage speichert Bild, Beschriftung und sortOrder. Umsortieren ist abbildbar. Inline-Referenzen über vorhandene Bild-IDs, Titelbildwahl und Ausschnitt brauchen eine Konvention. Erst den Artikel speichern, dann Bild-IDs zuordnen. Fehler dürfen den Textentwurf nicht vernichten.</td>
+</tr>
+<tr>
+<td>Chronik mit freien Angaben und überlappenden Epochen</td>
+<td>A</td>
+<td>sequenceOrder bestimmt die Position. dateLabel und timeLabel sind Text. Epochen besitzen startPosition, endPosition, label und color. TimelineService.validateNoOverlap blockiert Überschneidungen. timeline.js ermittelt bisher in epochForEvent nur den ersten Treffer. Beide Stellen und die Berechtigungsprüfungen berücksichtigen.</td>
+</tr>
+<tr>
+<td>Unabhängige Zeitgrenzen</td>
+<td>B/C</td>
+<td>Freie Positionen von Epochen sind abbildbar. Separate Beschriftungen beider Grenzen fehlen. Ereignisse haben nur eine eigene Position. Eine Anzeige „462–465“ als Text ersetzt kein auswertbares Intervall. timeLabel bleibt für bestehende Zeitangaben erhalten.</td>
+</tr>
+<tr>
+<td>Ereignisbilder und mehrere POIs je Ereignis</td>
+<td>C</td>
+<td>Kein eigenes Ereignisbildmodell und keine Zuordnung mehrerer Marker. Markdown und Wiki-Verweise sind möglich. Eine belastbare Verknüpfung über IDs und die Übernahme von Bildern bleiben offen.</td>
+</tr>
+<tr>
+<td>Kartenwerkzeuge und Wiki-Fokus</td>
+<td>A/B</td>
+<td>POI-Typen besitzen icon. Zoom, Filter, Messung und Reisezeit sind lokal berechenbar. Zuordnung über eindeutigen Titel in derselben Welt ist möglich. MapPoi besitzt keine Artikel-ID. Umbenennungen, mehrere gleichnamige Marker und abweichende Labels gesondert klären.</td>
+</tr>
+<tr>
+<td>Ideen und Status</td>
+<td>A</td>
+<td>Idea ist seit V25 global. Status, Tags, Frist, Kommentare, Stimmen, Aktivität und IdeaImage bestehen. Welt aus eindeutigen Tags ableiten. Bei Mehrdeutigkeit für die Übernahme ein Ziel wählen. Keine willkürliche Zuordnung über den ersten Treffer.</td>
+</tr>
+<tr>
+<td>Übernahme aus Ideen</td>
+<td>A/B</td>
+<td>Text und Titel über bestehende Erstellungswege übernehmen. Wiki-Bilder unter Beachtung der Rechte separat kopieren. Manuelle Übernahme und bisherigen Abschlussautomatismus in IdeaService und Tests abstimmen.</td>
+</tr>
+<tr>
+<td>Dauerhafte Beziehungen zwischen Ideen, Wiki, Ereignissen und Waren</td>
+<td>C</td>
+<td>Keine allgemeinen Zuordnungstabellen im geprüften Modell. Ein bloßer Texttreffer belegt keine bewusst gesetzte Beziehung. Keine versteckten IDs in Tags oder Beschriftungen.</td>
+</tr>
+<tr>
+<td>Markt und Beschreibung</td>
+<td>A/B</td>
+<td>Preis, Name, Tags und URL vorhanden. Item.description existiert. ItemService verwendet es bei leerer URL als Linkersatz. CreateItemRequest stellt kein separates Beschreibungsfeld bereit. Erst reine URL, Beschreibung, beide Werte und leere Werte mit Altbeispielen prüfen.</td>
+</tr>
+<tr>
+<td>Produktbild</td>
+<td>C</td>
+<td>Item hat keinen eigenen Bildspeicher. Die Produktbilder im Entwurf sind Beispiele. Keine Umwidmung von URL oder Beschreibung als Binärspeicher.</td>
+</tr>
+<tr>
+<td>ChatGPT und MCP</td>
+<td>A/B</td>
+<td>Bestehende Werkzeuge für Weltenliste, Wiki-Suche, Lesen, Erstellen, Ändern und Bildübernahme erhalten. Neue Metadaten müssen einen vollständigen Schreib- und Lesezyklus überstehen. Keine automatischen KI-Aufrufe aus Pardur.</td>
+</tr>
+</tbody></table></div>
+<h3>Technische Entscheidungen vor dem Ausbau</h3>
+<ul>
+<li><strong>Bestandsdaten zuerst.</strong> Ohne Frontmatter bleibt ein Artikel unverändert lesbar. Ein möglicher neuer Kopf darf bestehende Markdown-Trennlinien nicht versehentlich als Metadaten interpretieren. Unbekannte Felder beim Bearbeiten erhalten. Beim Speichern über MCP keine Attribute oder Bildreferenzen verlieren.</li>
+<li><strong>Sichtbarkeit.</strong> Zuerst Weltzugriff und Spoiler anwenden. Erst danach Ausschnitte, Titelvorschläge, Inhaltsverzeichnis, Treffer, Graphen, Rückverweise und Marker erzeugen. Das gilt auch für den Wechsel aus globalen Bereichen in eine Welt.</li>
+<li><strong>Zuordnung.</strong> Beim Löschen einer Epoche keine Ereignisse ändern. Für überlappende Grenzen noch festlegen, wie exakt auf einer Grenze liegende Einträge behandelt werden. Für Zeitspannen, die mehrere Epochen berühren, ist die Schnittmenge ein Vorschlag.</li>
+<li><strong>MCP-Bilder.</strong> Direkt aus dem Chat zum gewünschten Artikel übertragen und den Erfolg am Zielartikel überprüfen. Das Öffnen eines Widgets allein genügt nicht. Kein lokaler Umweg für bereits im Chat vorhandene Inhalte.</li>
+<li><strong>Ausdrücklich später oder offen.</strong> Aliase, Übersicht unausgearbeiteter Artikel, verschachtelte Karten, politische Flächen, private Ideen, Nutzererwähnungen, Ideenerstellung aus markiertem Wiki-Text und automatisches Auslesen externer Seiten. Für Artikel ohne Titelbild ist die genaue Gestaltung offen.</li>
+</ul>
+<h2 id="s10">10. Empfohlene Reihenfolge</h2>
+<ol>
+<li><strong>Bestehenden Stand sichern.</strong> Vor der ersten Codeänderung vorhandene Änderungen und unversionierte Dateien prüfen. Private Entwürfe und Daten nicht pauschal aufnehmen. Commit und Push nur gemäß Freigabe und Projektregeln. Vor jedem Push den manuellen Smoke-Test auf isolierten lokalen Entwicklungsdaten bestätigen lassen.</li>
+<li><strong>Gestaltung und Navigation.</strong> Gemeinsame Schrift, Farben, feste Leisten und Dialoge auf Desktop und Mobil. Marktplatz als Einstieg, anschließend Weltübersicht. Bestehende Anmeldung, Admin- und Weltrechte unverändert prüfen.</li>
+<li><strong>Wiki zuerst vertiefen.</strong> Suche, Textmarkierung, schnelles Erstellen, Inhaltsverzeichnis und direkte Verknüpfungen. Parallel die offenen Speicherformate mit Kopien repräsentativer Texte erproben. Kein neues Format als Voraussetzung für alte Artikel.</li>
+<li><strong>Chronik und Karte verbinden.</strong> Überschneidungen, freie Reihenfolge und Sichtbarkeit gemeinsam testen. Danach Markerfokus, Vollbild und Messwerkzeuge.</li>
+<li><strong>Globale Bereiche ausbauen.</strong> Ideenboard und Marktplatz mit bestehendem Datenumfang. Bedingte Funktionen erst nach bestandenen Kompatibilitätsprüfungen freigeben. Nicht abbildbare Wünsche als getrennte spätere Entscheidung behandeln.</li>
+</ol>
+<h3>Abnahmebeispiele</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Erwartung</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Neuer Artikel aus markiertem Begriff</td>
+<td>Rückkehr zur selben Textstelle ohne Verlust des ungespeicherten Entwurfs. Unbekannte Wörter erzeugen keine Hinweise.</td>
+</tr>
+<tr>
+<td>Suche nach Avenna</td>
+<td>Ein passender Titel kommt vor Text- und Eigenschaftstreffern. Mobil erscheinen nur Titel. Keine versteckten Spoiler.</td>
+</tr>
+<tr>
+<td>Langer Artikel auf schmalem Bildschirm</td>
+<td>Beide Navigationsleisten und aufklappbares Inhaltsverzeichnis bleiben erreichbar. Sprungziele werden nicht verdeckt.</td>
+</tr>
+<tr>
+<td>Epochen überlappen</td>
+<td>Gemeinsames Ereignis bleibt beim Einklappen einer Epoche sichtbar. × schließt den Hinweis. Löschen der Epoche erhält alle Ereignisse.</td>
+</tr>
+<tr>
+<td>Sehr lange Ereignisbeschreibung</td>
+<td>Maximal 200 Zeichen in der Übersicht, kein Auszug im Kompaktmodus, vollständiger Text im Dialog.</td>
+</tr>
+<tr>
+<td>Karte und Dashboard</td>
+<td>Dashboard zeigt nur große POIs. Mobil führt ein Tipp zur Vorschau. Die Route addiert alle Teilstrecken und verschwindet nach Beenden.</td>
+</tr>
+<tr>
+<td>Idee im Entwurf übernehmen</td>
+<td>Die Idee bleibt im Entwurf. Die Zielwelt ist eindeutig. Kein zweiter Artikel durch späteren Statuswechsel.</td>
+</tr>
+<tr>
+<td>Markt mit vielen Tags</td>
+<td>Ausgewählte Chips bleiben beim Ansichtswechsel erhalten. Admin-Export umfasst auch ausgefilterte Waren. Gäste können nicht bearbeiten.</td>
+</tr>
+<tr>
+<td>ChatGPT-Inhalt ergänzen</td>
+<td>Nach dem Speichern Text und Bild direkt im richtigen Artikel prüfen. Bestehende Metadaten und geschützte Inhalte bleiben intakt.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Prüfgrundlage im Repository</strong><br>AGENTS.md, backend/AGENTS.md, docs/development/architecture.md, docs/development/database-safety.md, docs/features-allgemein.md und die Feature-Dokumente A bis E. Im Backend insbesondere model, dto/request, ItemService, IdeaService, WikiService, TimelineService und McpController unter backend/src/main/java/com/pardur. Dazu die vorhandenen Flyway-Skripte V1, V2, V3, V5, V11, V15, V24, V25 und V27 sowie die Skripte für Wiki, Chronik, Karte, Ideen und Marktplatz unter backend/src/main/resources/static/js.</p>
+<p><strong>Stand der Prüfung</strong><br>Die Abnahmebeispiele sind geplante Tests. Die Machbarkeit beruht auf dem gelesenen Quellstand. Sie ersetzt weder Anwendungstests noch eine Prüfung einer konkreten Produktionsdatenbank. Dieses Konzept enthält keine Migration und keine Deploymentfreigabe.</p>
+</article></main></html>
